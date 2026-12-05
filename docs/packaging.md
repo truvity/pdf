@@ -32,7 +32,9 @@ Debian rather than Amazon Linux: Amazon Linux 2023 has no Chromium package.
 LWA ships the Runtime Interface Client, so a non-AWS base image works.
 
 `just image` builds it locally (`docker buildx build --platform linux/arm64`,
-no push). **This repository publishes no image.** Where the image is pushed,
+no push). CI builds the image on every pull request, on a native arm64 runner
+(no emulation), and runs `just integration-image` against it; nothing is
+pushed. **This repository publishes no image.** Where the image is pushed,
 what it is called and how it is scanned are decisions of the release process;
 pin the base images by digest before the first release.
 
@@ -182,9 +184,10 @@ server exports nothing.
 `deploy/` is a separate Go module (`github.com/truvity/pdf/deploy`). It
 declares, from stack configuration only:
 
-- **Lambda**: an image function (arm64, memory 2048, timeout 60), its role
-  (optional permissions boundary), a log group (7 days) and, optionally, a VPC
-  config.
+- **Lambda**: an image function (arm64, memory 2048, timeout 29 s, `/tmp`
+  2048 MB, reserved concurrency 5), its role (optional permissions boundary), a
+  log group (7 days) and, optionally, a VPC config. Every taggable resource
+  carries the tag `project=platform`.
 - **Bucket**: Block Public Access (all four), BucketOwnerEnforced, SSE-KMS with
   a dedicated customer-managed key and bucket keys, **no versioning**, a
   lifecycle that expires `in/` and `out/` after 1 day and aborts incomplete
@@ -238,9 +241,9 @@ declares, from stack configuration only:
 | Config key (`pdf:`)       | Required | Meaning |
 | ------------------------- | -------- | ------- |
 | `aws:region`              | yes      | region of the stack |
-| `imageUri`                | yes      | the container image, in a registry the account can pull from |
+| `imageUri`                | yes      | the container image, in a registry the account can pull from, **pinned by digest**: `<repository>@sha256:<64 hex digits>` (a tag is refused: a re-pushed tag does not update the function). For example `<registry host>/shared/pdf/images/pdf@sha256:...` |
 | `bucketName`              | yes      | the bucket (names are global) |
-| `breakGlassArns`          | yes      | principals admitted by the bucket and key policies besides the role. **Include the identity that runs this program**: everyone else is locked out, the deployer included |
+| `breakGlassArns`          | yes      | IAM **role** ARNs (`arn:<partition>:iam::<12-digit account>:role/<path and name>`, no wildcards, at least one) admitted by the bucket and key policies besides the role. **Include the identity that runs this program**; see "Lock-out risk" below |
 | `invokerPrincipals`       | yes      | IAM role ARNs allowed to call the API (the SigV4 allow-list) |
 | `vpcEndpointIds`          | yes      | execute-api endpoints the API is reachable through (`aws:SourceVpce`) |
 | `bucketVpcEndpointIds`    | no       | restrict object access to these S3 endpoints |
@@ -248,7 +251,38 @@ declares, from stack configuration only:
 | `permissionsBoundaryArn`  | no       | boundary for the function role |
 | `domainName`, `domainCertificateArn`, `basePath` | no | private custom domain and mapping |
 | `extraEnv`                | no       | extra function environment |
-| `name`, `partition`, `stageName`, `memorySize`, `timeoutSeconds`, `logRetentionDays`, `tags` | no | naming and sizing (defaults: `pdf`, `aws`, `v1`, 2048, 60, 7) |
+| `keyAlias`                | no       | KMS alias of the bucket key; default `alias/<name>`. Set it where keys are named per vendor, for example `alias/<vendor>/pdf` |
+| `timeoutSeconds`          | no       | function and API integration timeout, 1 to 29 (default 29). API Gateway REST integrations stop waiting at 29 s, so a longer function would keep running and billing after the caller got a 504; the value is refused above 29. The default render timeout (25 s) fits |
+| `ephemeralStorageMb`      | no       | `/tmp`, 512 to 10240 (default 2048; see below) |
+| `reservedConcurrency`     | no       | cap on concurrent executions, carved out of the account's shared pool (default 5; `-1` for none; `0` is refused) |
+| `tags`                    | no       | extra tags. `project=platform` is always set; `project` may be given another value but not emptied |
+| `name`, `partition`, `stageName`, `memorySize`, `logRetentionDays` | no | naming and sizing (defaults: `pdf`, `aws`, `v1`, 2048, 7) |
+
+**`/tmp` sizing.** The default 2048 MB comes from the limits in
+[api.md](api.md): one render may hold an input (25 MiB), its unzipped bundle
+(100 MiB) and its output (100 MiB) at once, plus a Chromium profile and cache
+(allowance 256 MiB), for each of the 2 concurrent renders: (25 + 100 + 100 +
+256) x 2 = 962 MiB. That is doubled for temporary copies and rounded up to a
+multiple of 1024: 2048 MB. Lambda's own default of 512 MB does not cover one
+maximum-size render. Raise it if you raise `PDF_MAX_*` or `PDF_MAX_CONCURRENCY`.
+
+**Reserved concurrency.** A function with no reservation draws on the
+account's shared pool and can starve every other function in it (a client
+loop is enough). The reservation also counts against that pool: the account
+keeps at least 100 unreserved executions, so it cannot be set arbitrarily high.
+
+**Lock-out risk (`breakGlassArns`).** The bucket policy and the KMS key policy
+have **no account-root statement**: they admit the function role and the
+break-glass roles and nobody else. If the list does not contain a role you can
+actually assume (the deployer's, and ideally a second, separate break-glass
+role), nobody can read the bucket, change its policy or administer the key, and
+the only repair is the AWS account's root user. The program checks that every
+entry is a role ARN of the configured partition, not that you can assume it.
+Use the role's full ARN including its path (for an SSO role, the
+`aws-reserved/sso.amazonaws.com/<region>/` path). Check the value in `pulumi
+preview` before the first `up`; a permissions boundary that denies
+`kms:ScheduleKeyDeletion` still lets a break-glass role do so, which is what
+the key policy is for.
 
 Clients need a network path to **both** the private API (through the
 execute-api VPC endpoint) and the bucket (through an S3 endpoint) to upload
@@ -263,4 +297,8 @@ everything else that manages the bucket, is deliberate (it locks out all but
 the role and break-glass).
 
 API Gateway REST integrations time out at 29 seconds unless the limit is
-raised for your account; the default render timeout (25 s) is chosen to fit.
+raised for your account; the program does not rely on a raise: the function
+and integration timeout default to 29 s and are refused above it, and the
+default render timeout (25 s) fits. The API deployment is replaced (and the
+stage redeployed) whenever the routes, the integration, the binary media
+types, the resource policy or the stage name change.

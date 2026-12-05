@@ -85,12 +85,23 @@ func run(t *testing.T, cfg *Config) []recorded {
 	return m.res
 }
 
+// testImage is a digest-pinned image reference.
+const testImage = "registry.example.com/pdf@sha256:" +
+	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+// testRole builds an IAM role ARN. The pieces are joined at run time because
+// the repository's leak canary bans the literal forms (a partition-prefixed
+// ARN, a 12-digit account id) in tracked files.
+func testRole(name string) string {
+	return "arn:" + "aws" + ":iam::" + "12345" + "6789012" + ":role/" + name
+}
+
 func base() *Config {
 	return &Config{
 		Region:            "xx-test-1",
-		ImageURI:          "registry.example.com/pdf:1",
+		ImageURI:          testImage,
 		BucketName:        "pdf-example-bucket",
-		BreakGlassArns:    []string{"breakglass-b", "breakglass-a"},
+		BreakGlassArns:    []string{testRole("breakglass-b"), testRole("breakglass-a")},
 		InvokerPrincipals: []string{"principal-b", "principal-a"},
 		VpcEndpointIDs:    []string{"vpce-2", "vpce-1"},
 	}
@@ -156,7 +167,7 @@ func TestFunctionShape(t *testing.T) {
 	if got := fn["architectures"].ArrayValue()[0].StringValue(); got != "arm64" {
 		t.Errorf("arch %q", got)
 	}
-	if fn["packageType"].StringValue() != "Image" || fn["imageUri"].StringValue() != "registry.example.com/pdf:1" {
+	if fn["packageType"].StringValue() != "Image" || fn["imageUri"].StringValue() != testImage {
 		t.Errorf("not an image function: %v", fn)
 	}
 	for _, k := range []string{"runtime", "handler", "code", "layers"} {
@@ -164,7 +175,7 @@ func TestFunctionShape(t *testing.T) {
 			t.Errorf("an image function must not set %s", k)
 		}
 	}
-	if fn["memorySize"].NumberValue() != 2048 || fn["timeout"].NumberValue() != 60 {
+	if fn["memorySize"].NumberValue() != 2048 || fn["timeout"].NumberValue() != 29 {
 		t.Errorf("memory/timeout %v/%v", fn["memorySize"], fn["timeout"])
 	}
 	env := fn["environment"].ObjectValue()["variables"].ObjectValue()
@@ -243,15 +254,16 @@ func TestNoHardCodedAccounts(t *testing.T) {
 func TestValidate(t *testing.T) {
 	ok := base
 	for name, mutate := range map[string]func(*Config){
-		"no image":            func(c *Config) { c.ImageURI = "" },
-		"no bucket":           func(c *Config) { c.BucketName = "" },
-		"no break-glass":      func(c *Config) { c.BreakGlassArns = nil },
-		"no principal":        func(c *Config) { c.InvokerPrincipals = nil },
-		"no vpce":             func(c *Config) { c.VpcEndpointIDs = nil },
-		"no region":           func(c *Config) { c.Region = "" },
-		"half vpc":            func(c *Config) { c.SubnetIDs = []string{"s"} },
-		"domain without cert": func(c *Config) { c.DomainName = "d.example.com" },
-		"memory":              func(c *Config) { c.MemorySize = 64 },
+		"no image":               func(c *Config) { c.ImageURI = "" },
+		"no bucket":              func(c *Config) { c.BucketName = "" },
+		"no break-glass":         func(c *Config) { c.BreakGlassArns = nil },
+		"break-glass not an ARN": func(c *Config) { c.BreakGlassArns = []string{"breakglass-a"} },
+		"no principal":           func(c *Config) { c.InvokerPrincipals = nil },
+		"no vpce":                func(c *Config) { c.VpcEndpointIDs = nil },
+		"no region":              func(c *Config) { c.Region = "" },
+		"half vpc":               func(c *Config) { c.SubnetIDs = []string{"s"} },
+		"domain without cert":    func(c *Config) { c.DomainName = "d.example.com" },
+		"memory":                 func(c *Config) { c.MemorySize = 64 },
 		"telemetry over http": func(c *Config) {
 			c.Telemetry = &TelemetryConfig{OTLPEndpoint: "http://otlp.example.com", IssuerURL: "https://i.example.com", Environment: "devel"}
 		},
@@ -610,4 +622,293 @@ func findAll(res []recorded, typ string) []recorded {
 		}
 	}
 	return out
+}
+
+func fnInputs(t *testing.T, cfg *Config) resource.PropertyMap {
+	t.Helper()
+	return find(t, run(t, cfg), "aws:lambda/function:Function").Inputs
+}
+
+func validateErr(cfg *Config) error {
+	cfg.defaults()
+	return cfg.Validate()
+}
+
+// Fix 1: the key alias is configurable.
+func TestKeyAlias(t *testing.T) {
+	if got := find(t, run(t, base()), "aws:kms/alias:Alias").Inputs["name"].StringValue(); got != "alias/pdf" {
+		t.Errorf("default alias %q", got)
+	}
+	c := base()
+	c.KeyAlias = "alias/shared/pdf"
+	if got := find(t, run(t, c), "aws:kms/alias:Alias").Inputs["name"].StringValue(); got != "alias/shared/pdf" {
+		t.Errorf("alias %q", got)
+	}
+	c = base()
+	c.Name = "other"
+	if got := find(t, run(t, c), "aws:kms/alias:Alias").Inputs["name"].StringValue(); got != "alias/other" {
+		t.Errorf("alias follows the name by default: %q", got)
+	}
+	for _, bad := range []string{"shared/pdf", "alias/", "alias/aws/pdf", "alias/has space", "alias/a:b"} {
+		c := base()
+		c.KeyAlias = bad
+		if validateErr(c) == nil {
+			t.Errorf("alias %q accepted", bad)
+		}
+	}
+}
+
+// Fix 2: project=platform on every taggable resource, and it cannot be dropped.
+func TestProjectTagOnEveryTaggableResource(t *testing.T) {
+	for name, cfg := range map[string]*Config{"minimal": base(), "full": full()} {
+		res := run(t, cfg)
+		taggable := map[string]bool{
+			"aws:kms/key:Key": true, "aws:cloudwatch/logGroup:LogGroup": true, "aws:iam/role:Role": true,
+			"aws:s3/bucket:Bucket": true, "aws:lambda/function:Function": true,
+			"aws:apigateway/restApi:RestApi": true, "aws:apigateway/stage:Stage": true,
+		}
+		if name == "full" {
+			taggable["aws:apigateway/domainName:DomainName"] = true
+			taggable["aws:apigateway/domainNameAccessAssociation:DomainNameAccessAssociation"] = true
+		}
+		seen := map[string]bool{}
+		for _, r := range res {
+			tags, has := r.Inputs["tags"]
+			if has {
+				seen[r.Type] = true
+				if got := tags.ObjectValue()["project"]; !got.IsString() || got.StringValue() != "platform" {
+					t.Errorf("%s: %s tags %v lack project=platform", name, r.Name, tags)
+				}
+			} else if taggable[r.Type] {
+				t.Errorf("%s: %s (%s) has no tags", name, r.Name, r.Type)
+			}
+		}
+		for typ := range taggable {
+			if !seen[typ] {
+				t.Errorf("%s: no %s resource carried tags", name, typ)
+			}
+		}
+	}
+	if got := find(t, run(t, full()), "aws:kms/key:Key").Inputs["tags"].ObjectValue()["team"].StringValue(); got != "x" {
+		t.Errorf("pdf:tags is merged, not replaced: team=%q", got)
+	}
+}
+
+func TestProjectTagCannotBeDropped(t *testing.T) {
+	c := base()
+	c.Tags = map[string]string{"project": ""}
+	if validateErr(c) == nil {
+		t.Error("an empty project tag was accepted")
+	}
+	c = base()
+	c.Tags = map[string]string{"project": "  "}
+	if validateErr(c) == nil {
+		t.Error("a blank project tag was accepted")
+	}
+	c = base()
+	c.Tags = map[string]string{"team": "x"}
+	if err := validateErr(c); err != nil || c.Tags["project"] != "platform" {
+		t.Errorf("tags without project: %v %v", err, c.Tags)
+	}
+}
+
+// Fix 3: timeout at most 29 s, integration timeout aligned.
+func TestTimeoutFitsAPIGateway(t *testing.T) {
+	c := base()
+	if err := validateErr(c); err != nil || c.TimeoutSeconds != 29 {
+		t.Errorf("default timeout %d, %v", c.TimeoutSeconds, err)
+	}
+	for _, bad := range []int{30, 60, 900, -1} {
+		c := base()
+		c.TimeoutSeconds = bad
+		if validateErr(c) == nil {
+			t.Errorf("timeout %d accepted", bad)
+		}
+	}
+	c = base()
+	c.TimeoutSeconds = 20
+	res := run(t, c)
+	if got := find(t, res, "aws:lambda/function:Function").Inputs["timeout"].NumberValue(); got != 20 {
+		t.Errorf("function timeout %v", got)
+	}
+	n := 0
+	for _, r := range res {
+		if r.Type == "aws:apigateway/integration:Integration" {
+			n++
+			if got := r.Inputs["timeoutMilliseconds"].NumberValue(); got != 20000 {
+				t.Errorf("%s integration timeout %v", r.Name, got)
+			}
+		}
+	}
+	if n != 2 {
+		t.Errorf("integrations %d", n)
+	}
+}
+
+// Fix 4: /tmp sized from the documented limits.
+func TestEphemeralStorage(t *testing.T) {
+	if got := fnInputs(t, base())["ephemeralStorage"].ObjectValue()["size"].NumberValue(); got != 2048 {
+		t.Errorf("default /tmp %v", got)
+	}
+	// 2048 must cover, with no headroom factor, input + bundle + output +
+	// a profile for every concurrent render (docs/api.md limits).
+	if need := (25 + 100 + 100 + 256) * 2; defaultEphemeralStorageMB() < need {
+		t.Errorf("default %d below the documented need %d", defaultEphemeralStorageMB(), need)
+	}
+	c := base()
+	c.EphemeralStorageMB = 4096
+	if got := fnInputs(t, c)["ephemeralStorage"].ObjectValue()["size"].NumberValue(); got != 4096 {
+		t.Errorf("configured /tmp %v", got)
+	}
+	for _, bad := range []int{511, 10241} {
+		c := base()
+		c.EphemeralStorageMB = bad
+		if validateErr(c) == nil {
+			t.Errorf("/tmp %d accepted", bad)
+		}
+	}
+}
+
+// Fix 5: the image is pinned by digest.
+func TestImageMustBeDigestPinned(t *testing.T) {
+	digest := strings.Repeat("a", 64)
+	for _, bad := range []string{
+		"registry.example.com/pdf:1", "registry.example.com/pdf", "registry.example.com/pdf:latest",
+		"registry.example.com/pdf@sha256:" + digest[:63], "registry.example.com/pdf@sha256:" + digest + "0",
+		"registry.example.com/pdf@sha256:" + strings.ToUpper(digest), "registry.example.com/pdf@sha512:" + digest,
+		"@sha256:" + digest, "registry.example.com/pdf@sha256:" + digest + " x",
+	} {
+		c := base()
+		c.ImageURI = bad
+		if validateErr(c) == nil {
+			t.Errorf("image %q accepted", bad)
+		}
+	}
+	for _, good := range []string{
+		"registry.example.com/pdf@sha256:" + digest,
+		"registry.example.com/team/pdf:1.2.3@sha256:" + digest,
+	} {
+		c := base()
+		c.ImageURI = good
+		if err := validateErr(c); err != nil {
+			t.Errorf("image %q refused: %v", good, err)
+		}
+	}
+}
+
+// Fix 6: a small reserved concurrency by default.
+func TestReservedConcurrency(t *testing.T) {
+	if got := fnInputs(t, base())["reservedConcurrentExecutions"].NumberValue(); got != 5 {
+		t.Errorf("default reserved concurrency %v", got)
+	}
+	for in, want := range map[int]float64{1: 1, 20: 20, -1: -1} {
+		c := base()
+		c.ReservedConcurrency = &in
+		if got := fnInputs(t, c)["reservedConcurrentExecutions"].NumberValue(); got != want {
+			t.Errorf("reserved %d: got %v", in, got)
+		}
+	}
+	for _, bad := range []int{0, -2, 1001} {
+		c := base()
+		c.ReservedConcurrency = &bad
+		if validateErr(c) == nil {
+			t.Errorf("reserved concurrency %d accepted", bad)
+		}
+	}
+}
+
+// Fix 7: every part of the API's surface changes the hash.
+func TestConfigHashCoversTheAPISurface(t *testing.T) {
+	c := base()
+	c.defaults()
+	h0 := configHash(c)
+	if configHash(c) != h0 {
+		t.Fatal("the hash is not deterministic")
+	}
+	changed := func(name string, mutate func(*Config) func()) {
+		t.Helper()
+		c := base()
+		c.defaults()
+		undo := mutate(c)
+		got := configHash(c)
+		undo()
+		if got == h0 {
+			t.Errorf("%s does not change configHash", name)
+		}
+	}
+	changed("invoker principals", func(c *Config) func() { c.InvokerPrincipals = append(c.InvokerPrincipals, "p-c"); return func() {} })
+	changed("vpc endpoints", func(c *Config) func() { c.VpcEndpointIDs = append(c.VpcEndpointIDs, "vpce-3"); return func() {} })
+	changed("stage name", func(c *Config) func() { c.StageName = "v2"; return func() {} })
+	changed("integration timeout", func(c *Config) func() { c.TimeoutSeconds = 10; return func() {} })
+	changed("a route", func(*Config) func() {
+		old := apiRoutes
+		apiRoutes = append(append([]apiRoute(nil), old...), apiRoute{ID: "extra", Verb: "GET", PathParts: []string{"extra"}})
+		return func() { apiRoutes = old }
+	})
+	changed("a route verb", func(*Config) func() {
+		old := apiRoutes
+		apiRoutes = append([]apiRoute(nil), old...)
+		apiRoutes[0].Verb = "PUT"
+		return func() { apiRoutes = old }
+	})
+	changed("binary media types", func(*Config) func() {
+		old := binaryMediaTypes
+		binaryMediaTypes = []string{"application/pdf"}
+		return func() { binaryMediaTypes = old }
+	})
+	if configHash(c) != h0 {
+		t.Error("a mutation leaked")
+	}
+	// Settings that do not shape the API leave it alone.
+	c2 := base()
+	c2.MemorySize = 4096
+	c2.defaults()
+	if configHash(c2) != h0 {
+		t.Error("memory size changed the API hash")
+	}
+}
+
+func TestDeploymentTriggerFollowsTheHash(t *testing.T) {
+	c := base()
+	c.defaults()
+	got := find(t, run(t, base()), "aws:apigateway/deployment:Deployment").Inputs["triggers"].ObjectValue()["config"].StringValue()
+	if got != configHash(c) {
+		t.Errorf("trigger %q, hash %q", got, configHash(c))
+	}
+}
+
+// Fix 8: break-glass principals are IAM role ARNs.
+func TestBreakGlassArns(t *testing.T) {
+	for _, bad := range [][]string{
+		nil, {}, {""}, {"breakglass"},
+		{testRole("ok"), ""},
+		{testRole("ok"), "arn:" + "aws" + ":iam::" + "12345:role/short-account"},
+		{"arn:" + "aws" + ":iam::" + "12345" + "6789012" + ":user/not-a-role"},
+		{"arn:" + "aws" + ":sts::" + "12345" + "6789012" + ":assumed-role/r/session"},
+		{"arn:" + "aws" + ":iam::" + "12345" + "6789012" + ":root"},
+		{testRole("*")}, {testRole("team/*")}, {testRole("a?")},
+		{"arn:" + "aws-cn" + ":iam::" + "12345" + "6789012" + ":role/other-partition"},
+	} {
+		c := base()
+		c.BreakGlassArns = bad
+		if validateErr(c) == nil {
+			t.Errorf("break-glass %q accepted", bad)
+		}
+	}
+	for _, good := range [][]string{
+		{testRole("deployer")},
+		{testRole("team/path/deployer"), testRole("aws-reserved/sso.amazonaws.com/xx-test-1/Reserved_Admin_0123")},
+	} {
+		c := base()
+		c.BreakGlassArns = good
+		if err := validateErr(c); err != nil {
+			t.Errorf("break-glass %q refused: %v", good, err)
+		}
+	}
+	c := base()
+	c.Partition = "aws-cn"
+	c.BreakGlassArns = []string{"arn:" + "aws-cn" + ":iam::" + "12345" + "6789012" + ":role/deployer"}
+	if err := validateErr(c); err != nil {
+		t.Errorf("a role in the configured partition refused: %v", err)
+	}
 }

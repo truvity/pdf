@@ -4,6 +4,24 @@ Release notes are written per tag, newest first.
 
 ## Unreleased
 
+- Harden the Pulumi program before its first deploy (`deploy/`):
+  `pdf:keyAlias` sets the KMS alias (default `alias/<name>`); every taggable
+  resource carries `project=platform`, `pdf:tags` adds to it and a `project`
+  tag cannot be emptied; `pdf:timeoutSeconds` defaults to 29 and is refused
+  above 29 (the API Gateway REST integration limit), and the integration
+  timeout follows it; `pdf:ephemeralStorageMb` sets `/tmp` (default 2048, from
+  the documented input, bundle and output limits plus a Chromium profile per
+  concurrent render); `pdf:imageUri` must be pinned by digest;
+  `pdf:reservedConcurrency` caps the function (default 5, `-1` for none);
+  `configHash` covers the routes, the integration, the binary media types and
+  the resource policy, so any API change redeploys the stage;
+  `pdf:breakGlassArns` entries must be IAM role ARNs, and the lock-out risk
+  (no account-root statement in the bucket and key policies) is documented.
+  Changed defaults: timeout 60 s to 29 s, `/tmp` 512 MB to 2048 MB, reserved
+  concurrency none to 5; an existing stack must set a digest-pinned image.
+- CI builds the container image (arm64, no push) and runs
+  `just integration-image` on a native arm64 runner. The Dockerfile's stale
+  note about an unpinned Lambda Web Adapter digest is removed.
 - Build with Go 1.27.4 (toolchain, devbox, image builder), which carries the
   fixes for the standard-library advisories `govulncheck` reported against
   1.27.0; golangci-lint moves to 2.15.0, the first release built with it.
