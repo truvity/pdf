@@ -1,0 +1,32 @@
+{
+  "packages": [
+    "go@1.27.0",
+    "golangci-lint@2.13.1",
+    "gopls@0.23.0",
+    "goreleaser@2.17.1",
+    "govulncheck@1.7.0",
+    "just-lsp@0.6.2",
+    "just@1.58.0",
+    "chromium@157.0.8103.78",
+    "poppler-utils@26.11.0",
+    "dejavu_fonts@2.37",
+    "buf@1.72.0",
+    "protoc-gen-go@1.36.12",
+    "protoc-gen-connect-go@1.20.0",
+    "libwebp@1.6.0",
+    "protoc-gen-es@2.12.0",
+    "protobuf_25@25.9",
+    "jdk@21",
+    "python@3.13",
+    "nodejs@24",
+    "uv@0.13.10",
+    "gradle@8.14.8"
+  ],
+  "env": {
+    "GOEXPERIMENT": "jsonv2"
+  },
+  "shell": {
+    "init_hook": [],
+    "scripts": {}
+  }
+}

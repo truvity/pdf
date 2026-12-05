@@ -1,0 +1,23 @@
+@font-face {
+  font-family: "Fixture Sans";
+  src: url("fonts/NotoSans-subset.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fixture CJK";
+  src: url("fonts/NotoSansCJK-subset.woff2") format("woff2");
+}
+html { font-family: "Fixture Sans", "Fixture CJK", sans-serif; font-size: 11pt; color: #1b1f24; }
+body { margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 4mm; color: #18408c; }
+h2 { font-size: 14pt; margin: 8mm 0 3mm; }
+.logo { height: 14mm; }
+.cjk { font-family: "Fixture CJK", sans-serif; }
+table { border-collapse: collapse; width: 100%; }
+thead { display: table-header-group; }
+th, td { border: 0.3mm solid #8896ab; padding: 1.2mm 2mm; text-align: left; font-size: 9.5pt; }
+th { background: #dfe7f5; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #f4f6fa; }
+.chart { width: 100%; max-width: 120mm; display: block; margin: 4mm 0; }
+section.new-page { break-before: page; }
+.note { background: #fff4d6; border-left: 1.5mm solid #d9822b; padding: 2mm 3mm; margin: 4mm 0; }

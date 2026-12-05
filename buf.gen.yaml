@@ -1,0 +1,50 @@
+# What is generated, and where it lands. Generated code is COMMITTED and
+# `just proto-drift` fails on a diff, so a checkout never needs a generator
+# between it and the compiler.
+#
+# Every plugin is a pinned local tool (devbox.json, or the checksum-pinned
+# wrapper in hack/): none is fetched from a remote plugin registry.
+# `clean: true` empties each output directory first, so an output directory
+# holds generated files and nothing handwritten.
+version: v2
+clean: true
+managed:
+  enabled: false
+plugins:
+  # --- Go: github.com/truvity/pdf/gen/truvity/pdf/v1, importable by anyone.
+  # The messages.
+  - local: protoc-gen-go
+    out: gen
+    opt: paths=source_relative
+  # The client and the server handler. One handler speaks the Connect, gRPC
+  # and gRPC-Web protocols; this service serves Connect over HTTP/1.1.
+  - local: protoc-gen-connect-go
+    out: gen
+    opt: paths=source_relative
+
+  # --- TypeScript (@truvity/pdf): messages and the service descriptor, which
+  # Connect-ES v2 turns into a client (protoc-gen-es generates both).
+  - local: protoc-gen-es
+    out: clients/ts/src/gen
+    opt:
+      - target=ts
+      - import_extension=js
+
+  # --- Python (truvity-pdf): messages and type stubs. The Connect client is
+  # handwritten (clients/python/src/truvity_pdf/client.py).
+  - protoc_builtin: python
+    out: clients/python/src/truvity_pdf/gen
+  - protoc_builtin: pyi
+    out: clients/python/src/truvity_pdf/gen
+
+  # --- Kotlin (com.truvity:pdf): the Java messages, the Kotlin DSL over them
+  # and the Connect client, generated as an existing consumer of this service does (protoc 25 for
+  # protobuf-java 3.25).
+  - protoc_builtin: java
+    out: clients/kotlin/src/gen/java
+  - protoc_builtin: kotlin
+    out: clients/kotlin/src/gen/kotlin
+  - local: hack/protoc-gen-connect-kotlin
+    out: clients/kotlin/src/gen/kotlin
+inputs:
+  - directory: proto

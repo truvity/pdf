@@ -1,0 +1,16 @@
+Fonts used by the integration tests, so that their golden images do not
+depend on the fonts of the machine that runs them.
+
+LiberationSans-Regular.ttf, LiberationSans-Bold.ttf
+  Liberation Fonts 2.x (Debian package fonts-liberation), SIL Open Font
+  License 1.1. Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name
+  Liberation; digitized data copyright (c) 2010 Google Corporation. Unmodified.
+  License text: LICENSE-Liberation.txt.
+
+DroidSansFallback-test-subset.ttf
+  Droid Sans Fallback (Debian package fonts-droid-fallback), Apache License
+  2.0, Copyright 2006-2010 Google Corp. MODIFIED: reduced to the 62 glyphs the
+  tests draw (the other glyphs are emptied; glyph ids, metrics, cmap, post,
+  name and OS/2 are kept so the file still loads as a font), with this
+  repository's subsetter (toolbox.Font.SubsetKeeping).
+  License text: LICENSE-Droid-Apache-2.0.txt.

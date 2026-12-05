@@ -1,0 +1,7 @@
+.git
+.devbox
+dist
+coverage.out
+deploy
+testdata/**/*.actual.png
+testdata/**/*.diff.png

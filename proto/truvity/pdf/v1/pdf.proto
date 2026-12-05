@@ -1,0 +1,340 @@
+// The PDF renderer's API: Connect over HTTP/1.1, unary calls only.
+//
+// Documents never travel in a request or response (Lambda and API Gateway
+// cap bodies far below a real bundle). A client uploads an input with the
+// pre-signed PUT that CreateInput returns, calls an operation by the input's
+// hash, and downloads the result from the pre-signed GET in the response.
+// Every object is addressed by a hash derived from its content, so repeating
+// a call is safe and returns at once when the work is already done.
+syntax = "proto3";
+
+package truvity.pdf.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/truvity/pdf/gen/truvity/pdf/v1;pdfv1";
+
+// PdfService renders, converts, merges, fills and inspects PDFs and makes
+// thumbnails of them.
+service PdfService {
+  // CreateInput registers an input and returns how to upload it. When the
+  // object already exists nothing needs uploading.
+  rpc CreateInput(CreateInputRequest) returns (CreateInputResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Render prints an uploaded HTML document or zip bundle to PDF with an
+  // offline Chromium. The same input and options always name the same
+  // output, so a repeated call returns the existing one without rendering.
+  rpc Render(RenderRequest) returns (RenderResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // RenderInline is Render for a small bundle sent in the request itself
+  // (at most 5 MiB). The result is stored and returned like Render's.
+  rpc RenderInline(RenderInlineRequest) returns (RenderInlineResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Convert turns an uploaded image into a one-page PDF, or resizes an
+  // uploaded PDF to a standard page size.
+  rpc Convert(ConvertRequest) returns (ConvertResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Merge concatenates uploaded PDFs, in the order given.
+  rpc Merge(MergeRequest) returns (MergeResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // FillForm fills the AcroForm fields of an uploaded PDF template and
+  // optionally flattens the result. Values are drawn with fonts embedded in
+  // the output, so Latin, Cyrillic, Greek and CJK text is shown the same
+  // everywhere. The template is not consumed: it can be filled again.
+  rpc FillForm(FillFormRequest) returns (FillFormResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Thumbnail rasterises one page of an uploaded PDF to a PNG or WebP image.
+  // The input is not consumed.
+  rpc Thumbnail(ThumbnailRequest) returns (ThumbnailResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Inspect reads an uploaded PDF and returns its page count, page sizes,
+  // form fields and whether it is encrypted. Nothing is stored and the input
+  // is not consumed.
+  rpc Inspect(InspectRequest) returns (InspectResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CreateInputRequest {
+  // Lowercase hex SHA-256 of the bytes to be uploaded.
+  string sha256 = 1;
+  // Exact size of the upload in bytes.
+  int64 size = 2;
+  // One of application/zip, text/html, application/pdf, image/png,
+  // image/jpeg, image/webp.
+  string content_type = 3;
+}
+
+message CreateInputResponse {
+  // True when the object is already stored: do not upload.
+  bool exists = 1;
+  // Pre-signed URL to PUT the bytes to. Empty when exists is true.
+  string upload_url = 2;
+  // Headers the PUT must carry exactly as given (they are signed):
+  // Content-Length and x-amz-checksum-sha256.
+  map<string, string> upload_headers = 3;
+  // When the upload URL stops working.
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message RenderRequest {
+  // SHA-256 of the uploaded HTML document or zip bundle.
+  string input_sha256 = 1;
+  RenderOptions options = 2;
+}
+
+message RenderResponse {
+  Output output = 1;
+}
+
+message RenderInlineRequest {
+  // A single self-contained HTML document, or a zip bundle (index.html plus
+  // assets). At most 5 MiB.
+  bytes bundle = 1;
+  RenderOptions options = 2;
+}
+
+message RenderInlineResponse {
+  Output output = 1;
+}
+
+message ConvertRequest {
+  // SHA-256 of the uploaded image or PDF.
+  string input_sha256 = 1;
+  ConvertOptions options = 2;
+}
+
+message ConvertResponse {
+  Output output = 1;
+}
+
+message MergeRequest {
+  // SHA-256 of each uploaded PDF, in output order.
+  repeated string input_sha256s = 1;
+}
+
+message MergeResponse {
+  Output output = 1;
+}
+
+message FillFormRequest {
+  // SHA-256 of the uploaded PDF template.
+  string template_sha256 = 1;
+  // Field values by fully qualified field name. A name that is not a field of
+  // the template is INVALID_ARGUMENT. Setting a field to "" clears it.
+  map<string, string> fields = 2;
+  // Bake the filled fields into the page content and remove the form, so the
+  // result cannot be edited as a form.
+  bool flatten = 3;
+  FontOptions font = 4;
+}
+
+message FillFormResponse {
+  Output output = 1;
+}
+
+// FontOptions controls how values are drawn.
+message FontOptions {
+  // Replace a character that no bundled font has with "?" instead of
+  // refusing the call (INVALID_ARGUMENT).
+  bool replace_unmapped = 1;
+  // The smallest size in points a value may shrink to, to fit its field.
+  // Default 6. A value that does not fit at that size is clipped.
+  double min_size = 2;
+}
+
+message ThumbnailRequest {
+  // SHA-256 of the uploaded PDF.
+  string input_sha256 = 1;
+  // 1-based page; 0 means 1.
+  int32 page = 2;
+  // Width of the image in pixels, 16 to 4096; 0 means 400. The height follows
+  // the page's aspect ratio.
+  int32 width_px = 3;
+  // Default PNG.
+  ThumbnailFormat format = 4;
+}
+
+enum ThumbnailFormat {
+  THUMBNAIL_FORMAT_UNSPECIFIED = 0;
+  THUMBNAIL_FORMAT_PNG = 1;
+  THUMBNAIL_FORMAT_WEBP = 2;
+}
+
+message ThumbnailResponse {
+  // Identifier of the image: the SHA-256 of what it was derived from. It is
+  // not the hash of the image's bytes.
+  string output_sha256 = 1;
+  // Pre-signed URL to GET the image from.
+  string download_url = 2;
+  // When the download URL stops working.
+  google.protobuf.Timestamp expires_at = 3;
+  // "image/png" or "image/webp".
+  string content_type = 4;
+  int32 width_px = 5;
+  int32 height_px = 6;
+  // Size of the image in bytes.
+  int64 size = 7;
+  // The page that was rendered (1-based) and the page count of the PDF.
+  int32 page = 8;
+  int32 page_count = 9;
+}
+
+message InspectRequest {
+  // SHA-256 of the uploaded PDF.
+  string input_sha256 = 1;
+}
+
+message InspectResponse {
+  // Zero when the PDF is encrypted and cannot be opened without a password.
+  int32 page_count = 1;
+  repeated PageInfo pages = 2;
+  repeated FormField fields = 3;
+  // True when the PDF is encrypted. An encrypted PDF that needs a password
+  // reports no pages and no fields.
+  bool encrypted = 4;
+}
+
+message PageInfo {
+  // Size in points (1/72 inch) as displayed: the page's rotation is applied.
+  double width_pt = 1;
+  double height_pt = 2;
+  // Rotation of the page in degrees: 0, 90, 180 or 270.
+  int32 rotation = 3;
+}
+
+message FormField {
+  // Fully qualified name: the parts joined with ".".
+  string name = 1;
+  FormFieldType type = 2;
+  bool read_only = 3;
+  // 1-based pages the field is drawn on.
+  repeated int32 pages = 4;
+  // Current value; empty when there is none. Not set for signature or
+  // button fields.
+  string value = 5;
+}
+
+enum FormFieldType {
+  FORM_FIELD_TYPE_UNSPECIFIED = 0;
+  FORM_FIELD_TYPE_TEXT = 1;
+  FORM_FIELD_TYPE_CHECKBOX = 2;
+  FORM_FIELD_TYPE_RADIO = 3;
+  FORM_FIELD_TYPE_COMBO = 4;
+  FORM_FIELD_TYPE_LIST = 5;
+  FORM_FIELD_TYPE_BUTTON = 6;
+  FORM_FIELD_TYPE_SIGNATURE = 7;
+}
+
+// Output is a stored PDF and how to fetch it.
+message Output {
+  // Identifier of the output: the SHA-256 of what it was derived from (the
+  // operation, the inputs' hashes, the options and the renderer version).
+  // It is not the hash of the PDF's bytes.
+  string output_sha256 = 1;
+  // Pre-signed URL to GET the PDF from.
+  string download_url = 2;
+  // When the download URL stops working. The object itself lives longer, so
+  // repeating the call returns a fresh URL.
+  google.protobuf.Timestamp expires_at = 3;
+  int32 page_count = 4;
+  // Size of the PDF in bytes.
+  int64 size = 5;
+  // What the offline renderer saw. Set only when this call rendered.
+  RenderStats stats = 6;
+}
+
+// RenderStats reports what the offline renderer refused.
+message RenderStats {
+  // Requests the page made that were refused.
+  int32 blocked_requests = 1;
+  // Up to ten distinct hosts among them.
+  repeated string blocked_hosts = 2;
+  // Requests for bundle files that do not exist.
+  int32 missing_files = 3;
+}
+
+message RenderOptions {
+  // Default A4.
+  PageSize page_size = 1;
+  // Default 10mm on each side.
+  Margin margin = 2;
+  bool landscape = 3;
+  // 0.1 to 2; 0 means 1.
+  double scale = 4;
+  // Unset means true.
+  optional bool print_background = 5;
+  // HTML using Chromium's classes (date, title, url, pageNumber, totalPages).
+  string header_template = 6;
+  string footer_template = 7;
+  // Honour @page size from the document.
+  bool prefer_css_page_size = 8;
+  // "print" (default) or "screen".
+  string media = 9;
+  Ready ready = 10;
+  // Render time limit, never above the server's.
+  int32 timeout_ms = 11;
+  // Document inside a zip bundle; default index.html. Not valid with html.
+  string entry = 12;
+}
+
+// PageSize is a named size or an explicit one.
+message PageSize {
+  oneof size {
+    // "A4" or "Letter".
+    string name = 1;
+    CustomPageSize custom = 2;
+  }
+}
+
+message CustomPageSize {
+  // CSS lengths with a unit: "210mm", "8.5in".
+  string width = 1;
+  string height = 2;
+}
+
+// Margin holds CSS lengths with a unit; empty means 10mm.
+message Margin {
+  string top = 1;
+  string right = 2;
+  string bottom = 3;
+  string left = 4;
+}
+
+// Ready delays printing until the page says it is done.
+message Ready {
+  // Wait for window.__pdfReady === true.
+  bool flag = 1;
+  // Wait for an element matching this CSS selector.
+  string selector = 2;
+  // Default 10000.
+  int32 timeout_ms = 3;
+}
+
+message ConvertOptions {
+  ConvertKind kind = 1;
+  // "A4" (default) or "Letter" by name.
+  PageSize page_size = 2;
+}
+
+enum ConvertKind {
+  CONVERT_KIND_UNSPECIFIED = 0;
+  // PNG, JPEG or WebP to a one-page PDF, fitted and centred.
+  CONVERT_KIND_IMAGE_TO_PDF = 1;
+  // Scale every page of a PDF to the page size.
+  CONVERT_KIND_RESIZE = 2;
+}

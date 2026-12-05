@@ -1,0 +1,154 @@
+# Tag-triggered release.
+#
+# `release` runs the shared workflow (truvity/ci-workflows), which runs
+# goreleaser against .goreleaser.yaml: the pdf-server archives and the GitHub
+# release itself. The Go client needs no publishing: it is this module, and
+# consumers `go get github.com/truvity/pdf@<tag>`.
+#
+# The client libraries are built once from the tag (`just clients <version>`;
+# the version is the tag without its leading "v") and then published by
+# separate jobs, each with only the permissions it needs:
+#   npm     @truvity/pdf     -> GitHub Packages npm registry
+#   maven   com.truvity:pdf  -> GitHub Packages Maven repository
+#   assets  Python wheel and sdist (the Python client is installed from these),
+#           plus the npm tarball and the Kotlin jars, attached to the release.
+#
+# TEMPORARY: GitHub Packages is a stopgap. The final registries are npmjs,
+# PyPI and Maven Central, published with trusted publishing (OIDC, no stored
+# token). Until then GitHub Packages needs a token to install even a public
+# package (see "Clients" in README.md). Only the workflow's GITHUB_TOKEN is
+# used here; there are no long-lived secrets.
+#
+# The caller grants the permissions because a reusable workflow can
+# narrow them but never widen them. The default below is read-only; every job
+# asks for what it needs.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+# Never cancel a running publish — a half-pushed artifact set is worse
+# than a queued wait.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      packages: write
+    uses: truvity/ci-workflows/.github/workflows/release-public.yaml@690acf2363bb57e0af99d62bfe88c894a8f68f0a # v5.9.0
+    # goreleaser builds the pdf-server archives and attaches them to the
+    # GitHub release; no image is published from here.
+
+  # Builds the three clients from the tag, runs their smoke tests, and keeps
+  # the artifacts for the jobs below. Nothing is published from here.
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        name: Version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "tag $TAG is not vMAJOR.MINOR.PATCH[-prerelease]" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: jetify-com/devbox-install-action@05e954310554b6122a26b4880d69937f61b1eb2e # v0.16.0
+        with:
+          devbox-version: 0.23.0
+      - name: Build and test the clients
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: devbox run -- just clients "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clients
+          path: dist/clients/
+          if-no-files-found: error
+
+  npm:
+    needs: clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clients
+          path: dist/clients
+      # Writes an .npmrc for the registry and the @truvity scope that reads the
+      # token from NODE_AUTH_TOKEN.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://npm.pkg.github.com
+          scope: "@truvity"
+      - name: Publish @truvity/pdf
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.clients.outputs.version }}
+        run: |
+          # A prerelease must not become the registry's `latest`.
+          tag=latest
+          case "$VERSION" in *-*) tag=next ;; esac
+          npm publish "dist/clients/truvity-pdf-${VERSION}.tgz" --tag "$tag"
+
+  maven:
+    needs: clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jetify-com/devbox-install-action@05e954310554b6122a26b4880d69937f61b1eb2e # v0.16.0
+        with:
+          devbox-version: 0.23.0
+      - name: Publish com.truvity:pdf
+        working-directory: clients/kotlin
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.clients.outputs.version }}
+        run: devbox run -- gradle --no-daemon publish "-PreleaseVersion=$VERSION"
+
+  assets:
+    needs: [release, clients]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: clients
+          path: dist/clients
+      - name: Attach to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/clients/* --clobber

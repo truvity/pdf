@@ -1,0 +1,56 @@
+# Tag-triggered release through truvity/ci-workflows release-public.yaml,
+# which runs `goreleaser release --clean`.
+#
+# One artifact here: the net/http server (`pdf-server`) for local use, containers
+# and Kubernetes. The deployed form is a CONTAINER IMAGE (Chromium plus the
+# AWS Lambda Web Adapter), built from ./Dockerfile by `just image`; this file
+# publishes no image, so nothing here can push one. See docs/packaging.md. The
+# client libraries are published by .github/workflows/release.yaml.
+version: 2
+
+project_name: pdf
+
+builds:
+  - id: server
+    main: ./cmd/pdf-server
+    binary: pdf-server
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/truvity/pdf/internal/app.Version={{.Version}}
+
+archives:
+  - id: server
+    ids: [server]
+    formats: [tar.gz]
+    name_template: "pdf-server_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native
+
+release:
+  github: {}
+  header: |
+    ## pdf {{ .Tag }}
+
+    Server: the `pdf-server` archives below (Connect over HTTP/1.1; it needs
+    a Chromium it can start). The deployed form is a container image built
+    from the `Dockerfile` at this tag; see `docs/packaging.md`.
+    Go module: `go get github.com/truvity/pdf@{{ .Tag }}`.
+
+    Client libraries (see "Clients" in the README):
+
+    - Go: `go get github.com/truvity/pdf@{{ .Tag }}`. No token.
+    - Python: the `truvity_pdf` wheel and sdist attached below. No token.
+    - TypeScript `@truvity/pdf` and Kotlin `com.truvity:pdf` are on GitHub
+      Packages, which needs a GitHub token with `read:packages` to install
+      **even though the packages are public**. Anyone outside the
+      organisation, partners and customers included, has to set up a
+      personal access token. This is temporary: the packages will move to
+      npmjs and Maven Central. The npm tarball and the Kotlin jars are also
+      attached below.

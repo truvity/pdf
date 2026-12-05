@@ -1,0 +1,36 @@
+# Binaries and release output
+bin/
+dist/
+# test fixtures may be named dist/ too — never ignore testdata
+!**/testdata/**
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Devbox
+.devbox/
+
+# Coverage
+coverage.out
+
+# Go
+vendor/
+
+# Integration test output (actual renders written next to a failing golden)
+testdata/**/*.actual.png
+testdata/**/*.diff.png
+/deploy/deploy
+
+# Client builds (clients/ts, clients/python, clients/kotlin)
+node_modules/
+.venv/
+__pycache__/
+*.egg-info/
+build/
+.gradle/
+.kotlin/
+/gradle.properties

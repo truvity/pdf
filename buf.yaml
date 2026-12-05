@@ -1,0 +1,13 @@
+# The schema's own rules, checked before anything is generated from it.
+# Lint and breaking-change detection are why the schema lives in a
+# repository: a renumbered field is a wire incompatibility no compiler
+# catches, because both sides are regenerated from the same file.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

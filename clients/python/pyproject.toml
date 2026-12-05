@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "truvity-pdf"
+# Stamped from the release tag by the release workflow (`uv version`).
+version = "0.0.0"
+description = "Python client for the PDF service (Connect over HTTP/1.1): protobuf messages and a small httpx client."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = ["pdf", "connect", "connectrpc", "protobuf"]
+classifiers = [
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+# The generated code is from protoc 25.9 (Protobuf Python Version 4.25.9).
+dependencies = [
+  "protobuf>=4.25.9",
+  "httpx>=0.27",
+]
+
+[project.urls]
+Homepage = "https://github.com/truvity/pdf"
+Repository = "https://github.com/truvity/pdf"
+Issues = "https://github.com/truvity/pdf/issues"
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/truvity_pdf"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/truvity_pdf", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
