@@ -33,7 +33,15 @@ jobs:
       # job summary, and fails this job when a rule fails.
       policy-conformance: true
       policy-conformance-strict: true
-      recipes: '["build","vet","lint","test","integration","leak-canary","proto-check","clients","snapshot"]'
+      recipes: '["build","vet","lint","test","integration","integration-image","leak-canary","proto-check","clients","snapshot"]'
+      # integration-image BUILDS the Lambda image (no push, nothing leaves the
+      # job) and runs the integration tests inside it. The image is linux/arm64
+      # like the function, so that recipe runs on a native arm64 hosted runner
+      # (free on public repositories) instead of emulating Chromium's install
+      # under QEMU. The reusable workflow's remote builders are for the CI
+      # plane's own runners and do not apply to a public repository.
+      medium-recipes: '["integration-image"]'
+      medium-runner: ubuntu-24.04-arm
 
   # Stable name for branch protection: the matrix reports as
   # "recipes / build" and so on, so a required context called "check"
