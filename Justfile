@@ -46,9 +46,11 @@ integration:
     hack/clients-integration.sh
 
 # The integration tests inside the built image: the same Chromium, poppler and
-# libraries as on Lambda, whatever the host has. The test binaries are built on
-# the host (the image has no Go toolchain) for the architecture of the local
-# docker engine, and the repository is mounted read-only. The tests point
+# libraries as on Lambda, whatever the host has. CI runs it on an arm64 runner,
+# so the image it tests is the Lambda architecture; nothing is pushed. The test
+# binaries are built on the host (the image has no Go toolchain) for the
+# architecture of the local docker engine, and the repository is mounted
+# read-only. The tests point
 # fontconfig at the fonts in testdata/fonts themselves, so the goldens do not
 # depend on the image's fonts either. Needs docker.
 integration-image:
