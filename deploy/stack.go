@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"sort"
 
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/apigateway"
@@ -114,8 +115,14 @@ func Build(ctx *pulumi.Context, cfg *Config) (*Stack, error) {
 		Architectures: pulumi.StringArray{pulumi.String("arm64")},
 		MemorySize:    pulumi.Int(cfg.MemorySize),
 		Timeout:       pulumi.Int(cfg.TimeoutSeconds),
-		Environment:   &lambda.FunctionEnvironmentArgs{Variables: pulumi.ToStringMap(env)},
-		Tags:          tags,
+		EphemeralStorage: &lambda.FunctionEphemeralStorageArgs{
+			Size: pulumi.Int(cfg.EphemeralStorageMB),
+		},
+		// Reserved concurrency is a cap carved out of the account's shared
+		// pool, so one client loop cannot drain every other function.
+		ReservedConcurrentExecutions: pulumi.Int(cfg.reservedConcurrencyValue()),
+		Environment:                  &lambda.FunctionEnvironmentArgs{Variables: pulumi.ToStringMap(env)},
+		Tags:                         tags,
 	}
 	if inVPC {
 		fnArgs.VpcConfig = &lambda.FunctionVpcConfigArgs{
@@ -169,7 +176,7 @@ func buildStorage(ctx *pulumi.Context, cfg *Config, s *Stack, tags pulumi.String
 		return err
 	}
 	if _, err := kms.NewAlias(ctx, name+"-key-alias", &kms.AliasArgs{
-		Name:        pulumi.String("alias/" + name),
+		Name:        pulumi.String(cfg.KeyAlias),
 		TargetKeyId: s.Key.KeyId,
 	}); err != nil {
 		return err
@@ -269,7 +276,7 @@ func buildAPI(ctx *pulumi.Context, cfg *Config, s *Stack, tags pulumi.StringMap)
 		// Connect's binary protobuf codec is not text: API Gateway has to
 		// pass bodies through base64, and the Lambda Web Adapter decodes
 		// them. JSON works either way.
-		BinaryMediaTypes: pulumi.StringArray{pulumi.String("*/*")},
+		BinaryMediaTypes: pulumi.ToStringArray(binaryMediaTypes),
 		EndpointConfiguration: &apigateway.RestApiEndpointConfigurationArgs{
 			Types:          pulumi.String("PRIVATE"),
 			VpcEndpointIds: pulumi.ToStringArray(cfg.VpcEndpointIDs),
@@ -309,30 +316,32 @@ func buildAPI(ctx *pulumi.Context, cfg *Config, s *Stack, tags pulumi.StringMap)
 		return err
 	}
 
+	resources := map[string]*apigateway.Resource{"rpc": rpc, "healthz": health}
 	var wired []pulumi.Resource
-	for _, m := range []struct {
-		id, verb string
-		res      *apigateway.Resource
-	}{
-		{"rpc", "POST", rpc},
-		{"healthz", "GET", health},
-	} {
-		method, err := apigateway.NewMethod(ctx, name+"-"+m.id+"-"+m.verb, &apigateway.MethodArgs{
+	for _, r := range apiRoutes {
+		res, ok := resources[r.ID]
+		if !ok {
+			return fmt.Errorf("route %q has no API resource", r.ID)
+		}
+		method, err := apigateway.NewMethod(ctx, name+"-"+r.ID+"-"+r.Verb, &apigateway.MethodArgs{
 			RestApi:       s.API.ID(),
-			ResourceId:    m.res.ID(),
-			HttpMethod:    pulumi.String(m.verb),
-			Authorization: pulumi.String("AWS_IAM"),
+			ResourceId:    res.ID(),
+			HttpMethod:    pulumi.String(r.Verb),
+			Authorization: pulumi.String(methodAuthorization),
 		})
 		if err != nil {
 			return err
 		}
-		integ, err := apigateway.NewIntegration(ctx, name+"-"+m.id+"-lambda", &apigateway.IntegrationArgs{
+		integ, err := apigateway.NewIntegration(ctx, name+"-"+r.ID+"-lambda", &apigateway.IntegrationArgs{
 			RestApi:               s.API.ID(),
-			ResourceId:            m.res.ID(),
+			ResourceId:            res.ID(),
 			HttpMethod:            method.HttpMethod,
 			IntegrationHttpMethod: pulumi.String("POST"),
-			Type:                  pulumi.String("AWS_PROXY"),
+			Type:                  pulumi.String(integrationType),
 			Uri:                   invokeURI,
+			// The integration waits as long as the function may run, and
+			// never longer than API Gateway allows.
+			TimeoutMilliseconds: pulumi.Int(cfg.TimeoutSeconds * 1000),
 		})
 		if err != nil {
 			return err
@@ -437,14 +446,49 @@ func buildDomain(ctx *pulumi.Context, cfg *Config, s *Stack, tags pulumi.StringM
 	return nil
 }
 
+// apiRoute is one method of the API: POST /<rpcPath>/{method} and GET
+// /healthz. The table drives both the resources and configHash, so a route
+// cannot change without the stage being redeployed.
+type apiRoute struct {
+	ID        string
+	Verb      string
+	PathParts []string
+}
+
+var apiRoutes = []apiRoute{
+	{ID: "rpc", Verb: "POST", PathParts: []string{rpcPath, "{method}"}},
+	{ID: "healthz", Verb: "GET", PathParts: []string{"healthz"}},
+}
+
+// binaryMediaTypes lets API Gateway pass any body through base64, which the
+// Lambda Web Adapter decodes (Connect's protobuf codec is not text).
+var binaryMediaTypes = []string{"*/*"}
+
+const (
+	methodAuthorization = "AWS_IAM"
+	integrationType     = "AWS_PROXY"
+)
+
 // configHash changes whenever something that shapes the API's behaviour
-// changes, so the deployment is replaced and the stage picks it up.
+// changes, so the deployment is replaced and the stage picks it up: the
+// routes (path, verb), the authorisation and integration type, the
+// integration timeout, the binary media types, the resource policy and the
+// stage name. Anything that is part of the API's surface and is declared
+// above belongs here.
 func configHash(cfg *Config) string {
 	b, _ := json.Marshal(struct {
-		Policy policyDoc
-		Stage  string
-		Mode   string
-	}{invokePolicy(cfg, "x"), cfg.StageName, "connect-rpc-v1"})
+		Policy             policyDoc
+		Stage              string
+		Mode               string
+		Routes             []apiRoute
+		BinaryMediaTypes   []string
+		Authorization      string
+		IntegrationType    string
+		IntegrationTimeout int
+	}{
+		invokePolicy(cfg, "x"), cfg.StageName, "connect-rpc-v1",
+		apiRoutes, binaryMediaTypes, methodAuthorization, integrationType, cfg.TimeoutSeconds * 1000,
+	})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
