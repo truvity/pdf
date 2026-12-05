@@ -4,6 +4,11 @@ Release notes are written per tag, newest first.
 
 ## Unreleased
 
+- Build with Go 1.27.4 (toolchain, devbox, image builder), which carries the
+  fixes for the standard-library advisories `govulncheck` reported against
+  1.27.0; golangci-lint moves to 2.15.0, the first release built with it.
+  The README's Go install line names a release (`@vVERSION`) instead of
+  `@latest`, and every `renovate.json` rule has a description.
 - Add client libraries, generated from the schema and committed: Go (the
   generated code moved from `internal/gen` to `gen/truvity/pdf/v1`, so it can
   be imported), TypeScript `@truvity/pdf` (Connect-ES v2), Python

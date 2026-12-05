@@ -2,6 +2,8 @@ module github.com/truvity/pdf
 
 go 1.27.0
 
+toolchain go1.27.4
+
 require (
 	connectrpc.com/connect v1.21.1
 	connectrpc.com/otelconnect v0.12.0

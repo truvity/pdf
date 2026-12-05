@@ -5,6 +5,7 @@
   ],
   "packageRules": [
     {
+      "description": "Pin every base image in the Dockerfile to a digest as well as a tag, so a rebuild is reproducible and Renovate bumps both together.",
       "matchManagers": [
         "dockerfile"
       ],
@@ -13,6 +14,7 @@
   ],
   "customManagers": [
     {
+      "description": "Track versions declared as an ARG under a renovate comment in the Dockerfile, today the OTLP Lambda extension, against their upstream releases.",
       "customType": "regex",
       "fileMatch": [
         "^Dockerfile$"
