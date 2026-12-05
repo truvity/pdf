@@ -108,7 +108,7 @@ they are stale). `VERSION` below is a release without the `v`, for example
 ### Go
 
 ```bash
-go get github.com/truvity/pdf@latest
+go get github.com/truvity/pdf@vVERSION
 ```
 
 ```go
