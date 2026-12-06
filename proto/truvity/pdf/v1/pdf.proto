@@ -327,8 +327,14 @@ message Ready {
 
 message ConvertOptions {
   ConvertKind kind = 1;
-  // "A4" (default) or "Letter" by name.
+  // "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+  // be unset or "A4": that layout has its own fixed page width.
   PageSize page_size = 2;
+  // How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+  // IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+  // refused. The layout is part of the output's identity: two layouts of one
+  // input never share a stored result.
+  ImageLayout image_layout = 3;
 }
 
 enum ConvertKind {
@@ -337,4 +343,19 @@ enum ConvertKind {
   CONVERT_KIND_IMAGE_TO_PDF = 1;
   // Scale every page of a PDF to the page size.
   CONVERT_KIND_RESIZE = 2;
+}
+
+// ImageLayout is the page layout of CONVERT_KIND_IMAGE_TO_PDF.
+enum ImageLayout {
+  IMAGE_LAYOUT_UNSPECIFIED = 0;
+  // The default: the image is scaled to fit the page size (A4 or Letter),
+  // keeping its aspect ratio, and centred; the page is landscape when the
+  // image is wider than tall.
+  IMAGE_LAYOUT_FIT_PAGE = 1;
+  // A page 595 points wide with a 20 point margin. The image is scaled to
+  // the content width (555 points), top-aligned, and the page grows with it:
+  // its height is the image height plus both margins, at least 842 points
+  // and at most 14400 points (the limit of common PDF viewers). A taller
+  // image is scaled down to fit that height and centred horizontally.
+  IMAGE_LAYOUT_WIDTH_FIT = 2;
 }

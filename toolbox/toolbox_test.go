@@ -185,7 +185,7 @@ func a4Pages(t *testing.T, n int) []byte {
 		}
 		pages[i] = p
 	}
-	out, err := toolbox.Merge(ctx, pages)
+	out, err := toolbox.Merge(ctx, pages, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func a4Pages(t *testing.T, n int) []byte {
 
 func TestMerge(t *testing.T) {
 	a, b, c := a4Pages(t, 1), a4Pages(t, 2), a4Pages(t, 3)
-	out, err := toolbox.Merge(ctx, [][]byte{a, b, c})
+	out, err := toolbox.Merge(ctx, [][]byte{a, b, c}, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestMerge(t *testing.T) {
 	if err != nil || n != 6 {
 		t.Fatalf("pages = %d err %v, want 6", n, err)
 	}
-	single, err := toolbox.Merge(ctx, [][]byte{b})
+	single, err := toolbox.Merge(ctx, [][]byte{b}, toolbox.PDFLimits{})
 	if err != nil || !bytes.Equal(single, b) {
 		t.Fatalf("single merge: %v", err)
 	}
@@ -210,14 +210,14 @@ func TestMerge(t *testing.T) {
 
 func TestMergeRefusals(t *testing.T) {
 	good := a4Pages(t, 1)
-	if _, err := toolbox.Merge(ctx, nil); errs.CodeOf(err) != errs.InvalidInput {
+	if _, err := toolbox.Merge(ctx, nil, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.InvalidInput {
 		t.Errorf("empty: %v", err)
 	}
-	if _, err := toolbox.Merge(ctx, [][]byte{good, []byte("nope")}); errs.CodeOf(err) != errs.UnsupportedType {
+	if _, err := toolbox.Merge(ctx, [][]byte{good, []byte("nope")}, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.UnsupportedType {
 		t.Errorf("not a pdf: %v", err)
 	}
 	broken := append([]byte("%PDF-1.7\n"), bytes.Repeat([]byte("x"), 200)...)
-	if _, err := toolbox.Merge(ctx, [][]byte{good, broken}); errs.CodeOf(err) != errs.InvalidInput {
+	if _, err := toolbox.Merge(ctx, [][]byte{good, broken}, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.InvalidInput {
 		t.Errorf("broken pdf: %v", err)
 	}
 }
@@ -227,7 +227,7 @@ func TestResizeToLetterAndA4(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	letter, err := toolbox.Resize(ctx, a4, toolbox.Letter)
+	letter, err := toolbox.Resize(ctx, a4, toolbox.Letter, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestResizeToLetterAndA4(t *testing.T) {
 	if !near(w, 612, 1) || !near(h, 792, 1) {
 		t.Fatalf("letter page = %.1f x %.1f", w, h)
 	}
-	back, err := toolbox.Resize(ctx, letter, toolbox.A4)
+	back, err := toolbox.Resize(ctx, letter, toolbox.A4, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,11 +250,11 @@ func TestResizeKeepsPageCountAndLandscape(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	three, err := toolbox.Merge(ctx, [][]byte{a4Pages(t, 2), land})
+	three, err := toolbox.Merge(ctx, [][]byte{a4Pages(t, 2), land}, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := toolbox.Resize(ctx, three, toolbox.Letter)
+	out, err := toolbox.Resize(ctx, three, toolbox.Letter, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,10 +271,10 @@ func TestResizeKeepsPageCountAndLandscape(t *testing.T) {
 }
 
 func TestResizeRefusals(t *testing.T) {
-	if _, err := toolbox.Resize(ctx, []byte("hello"), toolbox.A4); errs.CodeOf(err) != errs.UnsupportedType {
+	if _, err := toolbox.Resize(ctx, []byte("hello"), toolbox.A4, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.UnsupportedType {
 		t.Errorf("not a pdf: %v", err)
 	}
-	if _, err := toolbox.Resize(ctx, append([]byte("%PDF-1.7\n"), 1, 2, 3), toolbox.A4); errs.CodeOf(err) != errs.InvalidInput {
+	if _, err := toolbox.Resize(ctx, append([]byte("%PDF-1.7\n"), 1, 2, 3), toolbox.A4, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.InvalidInput {
 		t.Errorf("broken: %v", err)
 	}
 }
@@ -299,4 +299,47 @@ func TestCancelledContext(t *testing.T) {
 	if _, err := toolbox.ImageToPDF(c, pngBytes(t, 10, 10), toolbox.A4, toolbox.ImageLimits{}); err == nil {
 		t.Fatal("cancelled context accepted")
 	}
+}
+
+func TestResizeAndMergeRefuseTooManyPages(t *testing.T) {
+	three := a4Pages(t, 3)
+	lim := toolbox.PDFLimits{MaxPages: 2}
+
+	if _, err := toolbox.Resize(ctx, three, toolbox.A4, lim); errs.CodeOf(err) != errs.TooLarge {
+		t.Errorf("resize of 3 pages with a cap of 2: %v", err)
+	}
+	if _, err := toolbox.Resize(ctx, three, toolbox.A4, toolbox.PDFLimits{MaxPages: 3}); err != nil {
+		t.Errorf("resize of 3 pages with a cap of 3: %v", err)
+	}
+	// Merge counts the pages of all inputs together.
+	two := a4Pages(t, 2)
+	if _, err := toolbox.Merge(ctx, [][]byte{two, two}, toolbox.PDFLimits{MaxPages: 3}); errs.CodeOf(err) != errs.TooLarge {
+		t.Errorf("merge of 4 pages with a cap of 3: %v", err)
+	}
+	if _, err := toolbox.Merge(ctx, [][]byte{two, two}, toolbox.PDFLimits{MaxPages: 4}); err != nil {
+		t.Errorf("merge of 4 pages with a cap of 4: %v", err)
+	}
+	// One input above the cap alone is refused too.
+	if _, err := toolbox.Merge(ctx, [][]byte{three, two}, lim); errs.CodeOf(err) != errs.TooLarge {
+		t.Errorf("merge with one input of 3 pages and a cap of 2: %v", err)
+	}
+	// The zero value is the default cap, 200, not "no cap".
+	big, err := toolbox.Merge(ctx, repeat(three, 70), toolbox.PDFLimits{MaxPages: 300})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := toolbox.Resize(ctx, big, toolbox.A4, toolbox.PDFLimits{}); errs.CodeOf(err) != errs.TooLarge {
+		t.Errorf("resize of 210 pages with the default cap: %v", err)
+	}
+	if _, err := toolbox.Merge(ctx, repeat(three, 70), toolbox.PDFLimits{}); errs.CodeOf(err) != errs.TooLarge {
+		t.Errorf("merge of 210 pages with the default cap: %v", err)
+	}
+}
+
+func repeat(b []byte, n int) [][]byte {
+	out := make([][]byte, n)
+	for i := range out {
+		out[i] = b
+	}
+	return out
 }

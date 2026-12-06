@@ -259,7 +259,7 @@ declares, from stack configuration only:
 | `name`, `partition`, `stageName`, `memorySize`, `logRetentionDays` | no | naming and sizing (defaults: `pdf`, `aws`, `v1`, 2048, 7) |
 
 **`/tmp` sizing.** The default 2048 MB comes from the limits in
-[api.md](api.md): one render may hold an input (25 MiB), its unzipped bundle
+[api.md](api.md): one render may hold an input (25 MiB by default, 50 MiB at most), its unzipped bundle
 (100 MiB) and its output (100 MiB) at once, plus a Chromium profile and cache
 (allowance 256 MiB), for each of the 2 concurrent renders: (25 + 100 + 100 +
 256) x 2 = 962 MiB. That is doubled for temporary copies and rounded up to a

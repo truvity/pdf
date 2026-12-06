@@ -295,7 +295,7 @@ func TestMergeKeepsTextSelectable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	merged, err := toolbox.Merge(ctx, [][]byte{a, b})
+	merged, err := toolbox.Merge(ctx, [][]byte{a, b}, toolbox.PDFLimits{})
 	if err != nil {
 		t.Fatal(err)
 	}

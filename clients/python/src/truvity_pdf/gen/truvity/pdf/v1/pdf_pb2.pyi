@@ -29,6 +29,12 @@ class ConvertKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONVERT_KIND_UNSPECIFIED: _ClassVar[ConvertKind]
     CONVERT_KIND_IMAGE_TO_PDF: _ClassVar[ConvertKind]
     CONVERT_KIND_RESIZE: _ClassVar[ConvertKind]
+
+class ImageLayout(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    IMAGE_LAYOUT_UNSPECIFIED: _ClassVar[ImageLayout]
+    IMAGE_LAYOUT_FIT_PAGE: _ClassVar[ImageLayout]
+    IMAGE_LAYOUT_WIDTH_FIT: _ClassVar[ImageLayout]
 THUMBNAIL_FORMAT_UNSPECIFIED: ThumbnailFormat
 THUMBNAIL_FORMAT_PNG: ThumbnailFormat
 THUMBNAIL_FORMAT_WEBP: ThumbnailFormat
@@ -43,6 +49,9 @@ FORM_FIELD_TYPE_SIGNATURE: FormFieldType
 CONVERT_KIND_UNSPECIFIED: ConvertKind
 CONVERT_KIND_IMAGE_TO_PDF: ConvertKind
 CONVERT_KIND_RESIZE: ConvertKind
+IMAGE_LAYOUT_UNSPECIFIED: ImageLayout
+IMAGE_LAYOUT_FIT_PAGE: ImageLayout
+IMAGE_LAYOUT_WIDTH_FIT: ImageLayout
 
 class CreateInputRequest(_message.Message):
     __slots__ = ("sha256", "size", "content_type")
@@ -329,9 +338,11 @@ class Ready(_message.Message):
     def __init__(self, flag: bool = ..., selector: _Optional[str] = ..., timeout_ms: _Optional[int] = ...) -> None: ...
 
 class ConvertOptions(_message.Message):
-    __slots__ = ("kind", "page_size")
+    __slots__ = ("kind", "page_size", "image_layout")
     KIND_FIELD_NUMBER: _ClassVar[int]
     PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    IMAGE_LAYOUT_FIELD_NUMBER: _ClassVar[int]
     kind: ConvertKind
     page_size: PageSize
-    def __init__(self, kind: _Optional[_Union[ConvertKind, str]] = ..., page_size: _Optional[_Union[PageSize, _Mapping]] = ...) -> None: ...
+    image_layout: ImageLayout
+    def __init__(self, kind: _Optional[_Union[ConvertKind, str]] = ..., page_size: _Optional[_Union[PageSize, _Mapping]] = ..., image_layout: _Optional[_Union[ImageLayout, str]] = ...) -> None: ...

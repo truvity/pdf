@@ -53,7 +53,8 @@ public object ConvertOptionsKt {
 
     /**
      * ```
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * ```
      *
      * `.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];`
@@ -67,7 +68,8 @@ public object ConvertOptionsKt {
       }
     /**
      * ```
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * ```
      *
      * `.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];`
@@ -77,7 +79,8 @@ public object ConvertOptionsKt {
     }
     /**
      * ```
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * ```
      *
      * `.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];`
@@ -85,6 +88,44 @@ public object ConvertOptionsKt {
      */
     public fun hasPageSize(): kotlin.Boolean {
       return _builder.hasPageSize()
+    }
+
+    /**
+     * ```
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * ```
+     *
+     * `.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];`
+     */
+    public var imageLayout: truvity.pdf.v1.Pdf.ImageLayout
+      @JvmName("getImageLayout")
+      get() = _builder.getImageLayout()
+      @JvmName("setImageLayout")
+      set(value) {
+        _builder.setImageLayout(value)
+      }
+    public var imageLayoutValue: kotlin.Int
+      @JvmName("getImageLayoutValue")
+      get() = _builder.getImageLayoutValue()
+      @JvmName("setImageLayoutValue")
+      set(value) {
+        _builder.setImageLayoutValue(value)
+      }
+    /**
+     * ```
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * ```
+     *
+     * `.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];`
+     */
+    public fun clearImageLayout() {
+      _builder.clearImageLayout()
     }
   }
 }
