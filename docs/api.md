@@ -140,7 +140,11 @@ response is the same `output`. Use CreateInput for anything bigger.
     `page_size` must be unset or `A4`.
 - `CONVERT_KIND_RESIZE`: every page of a PDF scaled to the page size. A PDF
   with more than `PDF_MAX_PAGES` pages is refused (`TooLarge`).
-  `image_layout` must be unset.
+  `image_layout` must be unset. Resize is fit-into-the-page-size, not
+  width-fit: each page keeps its aspect ratio and is centred on an A4 (or
+  Letter) page, and landscape stays landscape. A converter that scales every
+  page to a fixed width (595 pt) and lets the height vary gives different
+  output for Letter, landscape and tall pages; only A4 portrait pages agree.
 
 `options.page_size` is `A4` (default) or `Letter` by name.
 
