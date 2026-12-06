@@ -138,12 +138,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		if rec := recover(); rec != nil {
-			// The panic value can carry request content: log only its kind.
-			h.log.ErrorContext(r.Context(), "panic", slog.String(telemetry.KeyRequestID, id), slog.String(telemetry.KeyErrorCode, "Panic"))
+			h.logPanic(r.Context())
 			http.Error(w, "internal error", http.StatusInternalServerError)
 		}
 	}()
 	h.mux.ServeHTTP(w, r)
+}
+
+// logPanic logs a contained panic: only its kind, because the value can carry
+// request content.
+func (h *Handler) logPanic(ctx context.Context) {
+	h.log.ErrorContext(ctx, "panic", slog.String(telemetry.KeyRequestID, requestID(ctx)), slog.String(telemetry.KeyErrorCode, "Panic"))
 }
 
 func requestID(ctx context.Context) string {

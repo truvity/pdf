@@ -7,7 +7,7 @@ Release notes are written per tag, newest first.
 - Convert: `ConvertOptions.image_layout` (`ImageLayout`) selects the page
   layout of `CONVERT_KIND_IMAGE_TO_PDF`. `IMAGE_LAYOUT_FIT_PAGE` is the
   default and the behaviour until now. `IMAGE_LAYOUT_WIDTH_FIT` is the layout
-  of an existing consumer converter: a page 595 pt wide with a 20 pt margin,
+  of a reference implementation: a page 595 pt wide with a 20 pt margin,
   the image scaled to the content width and top-aligned, the page as tall as
   the image needs (at least 842 pt), and at most 14400 pt, above which the
   image is scaled down and centred. The layout is part of the output's key,

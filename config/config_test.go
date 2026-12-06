@@ -76,7 +76,7 @@ func TestConvertTimeoutAndInputCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The input cap stays at 25 MiB until the devel measurement passes; the
+	// The input cap stays at 25 MiB until a measurement passes; the
 	// Convert deadline is below Lambda's 29 s kill.
 	if c.MaxInputBytes != 25<<20 || c.ConvertTimeout != 26*time.Second {
 		t.Fatalf("defaults: input %d, convert timeout %v", c.MaxInputBytes, c.ConvertTimeout)

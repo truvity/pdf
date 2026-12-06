@@ -75,8 +75,8 @@ func ImageToPDF(ctx context.Context, data []byte, size PageSize, lim ImageLimits
 }
 
 // Geometry of the width-fit layout, in PDF points. The first four are the
-// numbers of an existing consumer converter (a Node function on pdf-lib); MaxWidthFitPageHeight is this
-// service's own addition (that converter has no cap).
+// numbers of a reference implementation; MaxWidthFitPageHeight is this
+// service's own addition (the reference has no cap).
 const (
 	// WidthFitPageWidth is the page width: A4's, 595 points.
 	WidthFitPageWidth = 595.0

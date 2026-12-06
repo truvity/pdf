@@ -34,6 +34,7 @@ func TestConvertImageLayouts(t *testing.T) {
 	// 40 x 60 pixels: A4 portrait when fitted, 595 x 842 when width-fitted
 	// too (555 x 832.5 image, page 872.5 tall: it needs a taller page).
 	img := upload(t, e.client, pngBytes(), "image/png")
+	imgSum := sha(pngBytes())
 	dims := func(o *pdfv1.Output) (float64, float64) {
 		d, err := toolbox.PageDims(context.Background(), download(t, o))
 		if err != nil || len(d) != 1 {
@@ -56,6 +57,11 @@ func TestConvertImageLayouts(t *testing.T) {
 	if def.OutputSha256 != fit.OutputSha256 {
 		t.Fatalf("default and FIT_PAGE differ: %s %s", def.OutputSha256, fit.OutputSha256)
 	}
+	// The default keeps the key it had before layouts existed: the layout is
+	// part of the digest only when it is width-fit.
+	if want := storage.Digest("convert", toPDF.String(), "A4", imgSum, "test"); def.OutputSha256 != want {
+		t.Fatalf("the default output key changed: %s, want %s", def.OutputSha256, want)
+	}
 	if w, h := dims(def); w < 594 || w > 596 || h < 841 || h > 843 {
 		t.Fatalf("default is not A4: %.1f x %.1f", w, h)
 	}
@@ -69,6 +75,9 @@ func TestConvertImageLayouts(t *testing.T) {
 	// cached result of the other one.
 	if wide.OutputSha256 == def.OutputSha256 {
 		t.Fatal("width-fit and fit-page share an output key")
+	}
+	if want := storage.Digest("convert", toPDF.String(), "A4", imgSum, "test", "width-fit"); wide.OutputSha256 != want {
+		t.Fatalf("width-fit output key: %s, want %s", wide.OutputSha256, want)
 	}
 	// 40 x 60 px scaled to 555 wide is 832.5 tall: page 872.5.
 	if w, h := dims(wide); w < 594.99 || w > 595.01 || h < 872.49 || h > 872.51 {
@@ -181,7 +190,7 @@ func TestWithDeadlineReturnsWhenTheWorkIgnoresTheContext(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	start := time.Now()
-	_, err := api.WithDeadline(ctx, func() ([]byte, error) {
+	_, err := api.WithDeadline(ctx, func(context.Context) {}, func() ([]byte, error) {
 		<-release // a decoder that never looks at the context
 		return []byte("late"), nil
 	})
@@ -192,8 +201,26 @@ func TestWithDeadlineReturnsWhenTheWorkIgnoresTheContext(t *testing.T) {
 		t.Fatal("did not return at the deadline")
 	}
 	// Work that finishes in time returns its result.
-	out, err := api.WithDeadline(context.Background(), func() ([]byte, error) { return []byte("ok"), nil })
+	out, err := api.WithDeadline(context.Background(), func(context.Context) {}, func() ([]byte, error) { return []byte("ok"), nil })
 	if err != nil || string(out) != "ok" {
 		t.Fatalf("%q %v", out, err)
+	}
+}
+
+func TestWithDeadlineContainsAPanic(t *testing.T) {
+	var logged bool
+	out, err := api.WithDeadline(context.Background(), func(context.Context) { logged = true }, func() ([]byte, error) {
+		panic("decoder blew up on document content")
+	})
+	// The goroutine's panic would have killed the test process; it is an
+	// Internal error instead, and its value is not in the message.
+	if out != nil || errs.CodeOf(err) != errs.Internal {
+		t.Fatalf("out %q, err %v", out, err)
+	}
+	if strings.Contains(err.Error(), "document content") {
+		t.Fatalf("the panic value leaked: %v", err)
+	}
+	if !logged {
+		t.Fatal("the panic was not logged")
 	}
 }
