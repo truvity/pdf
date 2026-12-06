@@ -16,9 +16,8 @@ import (
 	"github.com/truvity/pdf/toolbox"
 )
 
-// reference is the image layout of the existing consumer converter (a Node
-// function on pdf-lib, convertImageToPdf), transcribed: a page 595 wide, a 20
-// margin, the image scaled to the 555 content width, a page height of at
+// reference is the image layout of a reference implementation, transcribed:
+// a page 595 wide, a 20 margin, the image scaled to the 555 content width, a page height of at
 // least 842, the image top-aligned. It has no height cap, so it is the
 // reference only below toolbox.MaxWidthFitPageHeight.
 func reference(w, h int) (pageW, pageH, x, y, imgW, imgH float64) {
@@ -55,7 +54,7 @@ func placement(t *testing.T, pdf []byte) (x, y, w, h float64) {
 }
 
 func TestImageToPDFWidthFitGeometry(t *testing.T) {
-	// The expected numbers are the consumer converter's: node, with the
+	// The expected numbers are the reference implementation's: node, with the
 	// formula of reference(), for the same pixel sizes. All are in points.
 	tests := []struct {
 		name                    string
@@ -72,15 +71,28 @@ func TestImageToPDFWidthFitGeometry(t *testing.T) {
 		{name: "exactly 555 wide, short", w: 555, h: 800, pageH: 842, x: 20, y: 22, imgW: 555, imgH: 800},
 		{name: "exactly 555 wide, page just 842", w: 555, h: 802, pageH: 842, x: 20, y: 20, imgW: 555, imgH: 802},
 		{name: "exactly 555 wide, page grows", w: 555, h: 822, pageH: 862, x: 20, y: 20, imgW: 555, imgH: 822},
-		{name: "exif rotated jpeg", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 6},
+		// Stored 300 x 200, shown 200 x 300 after the rotation: the layout
+		// follows the shown size. Orientations 5 to 8 swap the sides.
+		{name: "exif orientation 5", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 5},
+		{name: "exif orientation 6", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 6},
+		{name: "exif orientation 7", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 7},
+		{name: "exif orientation 8", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 8},
+		// Orientations 2 to 4 keep the sides.
+		{name: "exif orientation 3", w: 200, h: 300, pageH: 872.5, x: 20, y: 20, imgW: 555, imgH: 832.5, orientation: 3},
+		{name: "exif orientation 3, wide", w: 300, h: 200, pageH: 842, x: 20, y: 452, imgW: 555, imgH: 370, orientation: 3},
 	}
 	const tol = 1e-3
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var data []byte
 			if tc.orientation != 0 {
-				// Stored as h by w pixels, shown w by h after rotation.
-				data = jpegWithOrientation(t, tc.h, tc.w, tc.orientation, false)
+				// Orientations 5 to 8 store the sides swapped: h by w
+				// pixels, shown w by h after the rotation.
+				sw, sh := tc.w, tc.h
+				if tc.orientation >= 5 {
+					sw, sh = tc.h, tc.w
+				}
+				data = jpegWithOrientation(t, sw, sh, tc.orientation, tc.orientation == 8)
 			} else {
 				data = pngBytes(t, tc.w, tc.h)
 			}

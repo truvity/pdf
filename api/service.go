@@ -168,7 +168,13 @@ func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.Conver
 	}
 	// The layout is part of the identity of the output: without it two
 	// layouts of one input would share a stored result.
-	outHash := storage.Digest("convert", kind.String(), string(size), layout, m.InputSha256, h.d.Version)
+	// The layout is appended only when it is not the default, so the keys of
+	// fit-page and RESIZE results are the ones they always had.
+	parts := []string{"convert", kind.String(), string(size), m.InputSha256, h.d.Version}
+	if layout == layoutWidthFit {
+		parts = append(parts, layout)
+	}
+	outHash := storage.Digest(parts...)
 	outKey := storage.OutputKey(caller, outHash)
 	if out, ok, err := h.existing(ctx, outKey, outHash); err != nil || ok {
 		return respond(&pdfv1.ConvertResponse{Output: out}, err)
@@ -183,7 +189,7 @@ func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.Conver
 		return nil, err
 	}
 	_, cspan := h.span(ctx, "convert")
-	pdf, err := withDeadline(ctx, func() ([]byte, error) {
+	pdf, err := withDeadline(ctx, h.logPanic, func() ([]byte, error) {
 		switch {
 		case kind == pdfv1.ConvertKind_CONVERT_KIND_RESIZE:
 			return toolbox.Resize(ctx, data[0], size, toolbox.PDFLimits{MaxPages: h.d.Config.MaxPages})
@@ -236,14 +242,26 @@ func imageLayout(kind pdfv1.ConvertKind, size toolbox.PageSize, l pdfv1.ImageLay
 // ends, whichever comes first. The image decoders and parts of pdfcpu do not
 // look at the context, and a call that cannot return before the platform's
 // kill defeats a deadline. An abandoned fn runs to its end in the background
-// and its result is dropped.
-func withDeadline(ctx context.Context, fn func() ([]byte, error)) ([]byte, error) {
+// and its result is dropped: it keeps its CPU and the memory of its input
+// until it finishes, so a timeout does not free resources at once.
+//
+// fn runs on its own goroutine, which the recover of ServeHTTP does not
+// cover: a panic in a decoder or in pdfcpu is contained here and returned as
+// an Internal error, after onPanic has logged it (it must not log the panic
+// value, which can carry document content).
+func withDeadline(ctx context.Context, onPanic func(context.Context), fn func() ([]byte, error)) ([]byte, error) {
 	type result struct {
 		pdf []byte
 		err error
 	}
 	done := make(chan result, 1)
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				onPanic(ctx)
+				done <- result{nil, errs.New(errs.Internal, "internal error")}
+			}
+		}()
 		pdf, err := fn()
 		done <- result{pdf, err}
 	}()

@@ -135,8 +135,8 @@ response is the same `output`. Use CreateInput for anything bigger.
     image height plus 40, at least 842 and at most 14400 points (200 inches,
     the limit of common PDF viewers). An image that would need a taller page
     is scaled down, keeping its aspect ratio, until the page is 14400 high,
-    and is centred horizontally. This is the layout of an existing
-    consumer converter, which has no height limit: the two agree below the cap.
+    and is centred horizontally. This is the layout of a reference
+    implementation, which has no height limit: the two agree below the cap.
     `page_size` must be unset or `A4`.
 - `CONVERT_KIND_RESIZE`: every page of a PDF scaled to the page size. A PDF
   with more than `PDF_MAX_PAGES` pages is refused (`TooLarge`).
