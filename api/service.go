@@ -135,6 +135,11 @@ func (s *service) RenderInline(ctx context.Context, req *connect.Request[pdfv1.R
 
 func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.ConvertRequest]) (*connect.Response[pdfv1.ConvertResponse], error) {
 	h, m := s.h, req.Msg
+	// The whole call, store reads and writes included, must end before the
+	// platform kills the process (Lambda: 29 s), so the caller gets a typed
+	// deadline_exceeded and the call is logged and counted.
+	ctx, cancelCall := context.WithTimeout(ctx, h.d.Config.ConvertTimeout)
+	defer cancelCall()
 	caller, err := h.d.Caller(req.Header())
 	if err != nil {
 		return nil, err
@@ -157,7 +162,13 @@ func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.Conver
 	if err != nil {
 		return nil, err
 	}
-	outHash := storage.Digest("convert", kind.String(), string(size), m.InputSha256, h.d.Version)
+	layout, err := imageLayout(kind, size, m.GetOptions().GetImageLayout())
+	if err != nil {
+		return nil, err
+	}
+	// The layout is part of the identity of the output: without it two
+	// layouts of one input would share a stored result.
+	outHash := storage.Digest("convert", kind.String(), string(size), layout, m.InputSha256, h.d.Version)
 	outKey := storage.OutputKey(caller, outHash)
 	if out, ok, err := h.existing(ctx, outKey, outHash); err != nil || ok {
 		return respond(&pdfv1.ConvertResponse{Output: out}, err)
@@ -171,13 +182,17 @@ func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.Conver
 		}
 		return nil, err
 	}
-	var pdf []byte
 	_, cspan := h.span(ctx, "convert")
-	if kind == pdfv1.ConvertKind_CONVERT_KIND_IMAGE_TO_PDF {
-		pdf, err = toolbox.ImageToPDF(ctx, data[0], size, toolbox.ImageLimits{MaxPixels: h.d.Config.MaxPixels})
-	} else {
-		pdf, err = toolbox.Resize(ctx, data[0], size)
-	}
+	pdf, err := withDeadline(ctx, func() ([]byte, error) {
+		switch {
+		case kind == pdfv1.ConvertKind_CONVERT_KIND_RESIZE:
+			return toolbox.Resize(ctx, data[0], size, toolbox.PDFLimits{MaxPages: h.d.Config.MaxPages})
+		case layout == layoutWidthFit:
+			return toolbox.ImageToPDFWidthFit(ctx, data[0], toolbox.ImageLimits{MaxPixels: h.d.Config.MaxPixels})
+		default:
+			return toolbox.ImageToPDF(ctx, data[0], size, toolbox.ImageLimits{MaxPixels: h.d.Config.MaxPixels})
+		}
+	})
 	cspan.End()
 	if err != nil {
 		return nil, err
@@ -188,6 +203,56 @@ func (s *service) Convert(ctx context.Context, req *connect.Request[pdfv1.Conver
 	}
 	h.consume(ctx, caller, m.InputSha256)
 	return connect.NewResponse(&pdfv1.ConvertResponse{Output: out}), nil
+}
+
+// The canonical names of the image layouts, as they enter the output digest.
+const (
+	layoutFitPage  = "fit-page"
+	layoutWidthFit = "width-fit"
+)
+
+// imageLayout validates options.image_layout against the kind and page size
+// and returns the layout's canonical name ("" for a kind that has none).
+func imageLayout(kind pdfv1.ConvertKind, size toolbox.PageSize, l pdfv1.ImageLayout) (string, error) {
+	if kind != pdfv1.ConvertKind_CONVERT_KIND_IMAGE_TO_PDF {
+		if l != pdfv1.ImageLayout_IMAGE_LAYOUT_UNSPECIFIED {
+			return "", errs.Invalid("options.image_layout applies to CONVERT_KIND_IMAGE_TO_PDF only")
+		}
+		return "", nil
+	}
+	switch l {
+	case pdfv1.ImageLayout_IMAGE_LAYOUT_UNSPECIFIED, pdfv1.ImageLayout_IMAGE_LAYOUT_FIT_PAGE:
+		return layoutFitPage, nil
+	case pdfv1.ImageLayout_IMAGE_LAYOUT_WIDTH_FIT:
+		if size != toolbox.A4 {
+			return "", errs.Invalid("options.page_size must be unset or A4 with IMAGE_LAYOUT_WIDTH_FIT")
+		}
+		return layoutWidthFit, nil
+	}
+	return "", errs.Invalid("options.image_layout is not a known layout")
+}
+
+// withDeadline runs fn and returns its result, or ctx's error as soon as ctx
+// ends, whichever comes first. The image decoders and parts of pdfcpu do not
+// look at the context, and a call that cannot return before the platform's
+// kill defeats a deadline. An abandoned fn runs to its end in the background
+// and its result is dropped.
+func withDeadline(ctx context.Context, fn func() ([]byte, error)) ([]byte, error) {
+	type result struct {
+		pdf []byte
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		pdf, err := fn()
+		done <- result{pdf, err}
+	}()
+	select {
+	case r := <-done:
+		return r.pdf, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (s *service) Merge(ctx context.Context, req *connect.Request[pdfv1.MergeRequest]) (*connect.Response[pdfv1.MergeResponse], error) {
@@ -231,7 +296,7 @@ func (s *service) Merge(ctx context.Context, req *connect.Request[pdfv1.MergeReq
 		return nil, errs.TooBig("the inputs together exceed the %d byte limit", cfg.MaxOutputBytes)
 	}
 	_, span := h.span(ctx, "merge")
-	pdf, err := toolbox.Merge(ctx, pdfs)
+	pdf, err := toolbox.Merge(ctx, pdfs, toolbox.PDFLimits{MaxPages: cfg.MaxPages})
 	span.End()
 	if err != nil {
 		return nil, err

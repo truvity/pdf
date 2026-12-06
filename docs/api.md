@@ -66,7 +66,7 @@ after a URL has expired returns a fresh URL for the same object.
 to upload it.
 
 - `sha256`: lowercase hex SHA-256 of the bytes; `size`: their exact length
-  (at most `PDF_MAX_INPUT_BYTES`, 25 MiB); `content_type`: one of
+  (at most `PDF_MAX_INPUT_BYTES`: 25 MiB by default, 50 MiB at most); `content_type`: one of
   `application/zip`, `text/html`, `application/pdf`, `image/png`,
   `image/jpeg`, `image/webp`.
 - If the object exists: `exists: true` and no URL. Nothing to upload.
@@ -124,17 +124,40 @@ response is the same `output`. Use CreateInput for anything bigger.
 
 `Convert(input_sha256, options)` with `options.kind`:
 
-- `CONVERT_KIND_IMAGE_TO_PDF`: PNG, JPEG or WebP to a one-page PDF, fitted
-  and centred, honouring JPEG EXIF orientation. Images above
-  `PDF_MAX_PIXELS` (40 million) are refused.
-- `CONVERT_KIND_RESIZE`: every page of a PDF scaled to the page size.
+- `CONVERT_KIND_IMAGE_TO_PDF`: PNG, JPEG or WebP to a one-page PDF, honouring
+  JPEG EXIF orientation. Images above `PDF_MAX_PIXELS` (40 million) are
+  refused. `options.image_layout` says how the image is placed:
+  - `IMAGE_LAYOUT_FIT_PAGE` (the default, also when unset): fitted and
+    centred on the page size; the page is landscape for a wide image.
+  - `IMAGE_LAYOUT_WIDTH_FIT`: a page 595 points wide with a 20 point margin;
+    the image is scaled to the 555 point content width (small images are
+    scaled up), top-aligned, and the page grows with it: its height is the
+    image height plus 40, at least 842 and at most 14400 points (200 inches,
+    the limit of common PDF viewers). An image that would need a taller page
+    is scaled down, keeping its aspect ratio, until the page is 14400 high,
+    and is centred horizontally. This is the layout of an existing
+    consumer converter, which has no height limit: the two agree below the cap.
+    `page_size` must be unset or `A4`.
+- `CONVERT_KIND_RESIZE`: every page of a PDF scaled to the page size. A PDF
+  with more than `PDF_MAX_PAGES` pages is refused (`TooLarge`).
+  `image_layout` must be unset.
 
 `options.page_size` is `A4` (default) or `Letter` by name.
+
+The layout is part of the output's identity (the key of the stored result),
+so the same input converted with two layouts gives two results, never one
+cached for the other.
+
+A Convert call, store reads and writes included, is bounded by
+`PDF_CONVERT_TIMEOUT` (26 s by default, below the 29 s at which API Gateway
+and Lambda give up). A call that runs out of it fails with
+`deadline_exceeded` (`Timeout`); do not retry it unchanged, the retry would
+take as long.
 
 ### Merge
 
 `Merge(input_sha256s)` concatenates uploaded PDFs in the order given, at most
-`PDF_MAX_MERGE_INPUTS` (50). The order is part of the output's identity.
+`PDF_MAX_MERGE_INPUTS` (50), and at most `PDF_MAX_PAGES` pages in all. The order is part of the output's identity.
 
 ### FillForm
 
@@ -208,7 +231,7 @@ content, hashes or URLs.
 | the input was never uploaded, expired, or was consumed | `not_found` | `NotFound` |
 | stored bytes do not hash to their name | `failed_precondition` | `ChecksumMismatch` |
 | the caller's identity could not be established | `permission_denied` | `Forbidden` |
-| render or ready-wait ran out of time | `deadline_exceeded` | `Timeout` |
+| render, ready-wait or convert ran out of time | `deadline_exceeded` | `Timeout` |
 | anything else | `internal` | `Internal` |
 
 ## Calling it
@@ -254,15 +277,16 @@ Environment variables; the defaults are the limits above.
 | `PDF_PUBLIC_URL`              | `http://127.0.0.1` + port | origin the directory store issues URLs against |
 | `PDF_PRESIGN_TTL`             | `5m`             | upload and download URL lifetime (at most 5m: the bucket policy refuses older signatures) |
 | `PDF_TRUST_REQUEST_CONTEXT`   | on in Lambda, off elsewhere | take the caller from `x-amzn-request-context` (forgeable on a plain server) |
-| `PDF_MAX_INPUT_BYTES`         | 25 MiB           | one uploaded input |
+| `PDF_MAX_INPUT_BYTES`         | 25 MiB           | one uploaded input; at most 50 MiB (a larger value stops the process at start) |
 | `PDF_MAX_INLINE_BYTES`        | 4 MiB            | RenderInline bundle (at most 4.5 MiB) |
 | `PDF_MAX_BUNDLE_BYTES`        | 100 MiB          | bundle after unzipping |
 | `PDF_MAX_BUNDLE_FILES`        | 1000             | zip entries |
 | `PDF_MAX_MERGE_INPUTS`        | 50               | |
-| `PDF_MAX_PAGES`               | 200              | pages per rendered or merged PDF |
+| `PDF_MAX_PAGES`               | 200              | pages per rendered, merged or resized PDF (for a merge, all inputs together) |
 | `PDF_MAX_PIXELS`              | 40,000,000       | image pixels |
 | `PDF_MAX_OUTPUT_BYTES`        | 100 MiB          | produced PDF |
 | `PDF_RENDER_TIMEOUT`          | `25s`            | one render, including the ready wait |
+| `PDF_CONVERT_TIMEOUT`         | `26s`            | one whole Convert call, store reads and writes included |
 | `PDF_STORE_TIMEOUT`           | `20s`            | one store operation |
 | `PDF_MAX_CONCURRENCY`         | 2                | renders at once per process |
 | `CHROMIUM_PATH`               | search `PATH`    | Chromium executable |
@@ -277,4 +301,16 @@ Environment variables; the defaults are the limits above.
 
 A value that does not parse stops the process at start with every problem
 listed. API Gateway REST integrations time out at 29 seconds by default; the
-render timeout (25 s) is chosen to fit.
+render timeout (25 s) and the convert timeout (26 s) are chosen to fit.
+
+### Memory limit
+
+On Lambda the server sets the Go runtime's soft memory limit to 85% of the
+function's memory (`AWS_LAMBDA_FUNCTION_MEMORY_SIZE`: 1,825,361,100 bytes at
+2048 MB) when it starts, and logs it. A heap that grows towards the limit
+makes the collector work harder, where without it Lambda would kill the
+process for running out of memory. It is read at start and not set as
+`GOMEMLIMIT` in the image, because the function's memory is a setting of each
+deployment (`pdf:memorySize`). An explicit `GOMEMLIMIT` in the environment
+wins and nothing is set. The limit covers the Go heap only: the Chromium
+process of a render uses memory beside it.

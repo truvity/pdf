@@ -427,6 +427,155 @@ public final class Pdf {
     // @@protoc_insertion_point(enum_scope:truvity.pdf.v1.ConvertKind)
   }
 
+  /**
+   * <pre>
+   * ImageLayout is the page layout of CONVERT_KIND_IMAGE_TO_PDF.
+   * </pre>
+   *
+   * Protobuf enum {@code truvity.pdf.v1.ImageLayout}
+   */
+  public enum ImageLayout
+      implements com.google.protobuf.ProtocolMessageEnum {
+    /**
+     * <code>IMAGE_LAYOUT_UNSPECIFIED = 0;</code>
+     */
+    IMAGE_LAYOUT_UNSPECIFIED(0),
+    /**
+     * <pre>
+     * The default: the image is scaled to fit the page size (A4 or Letter),
+     * keeping its aspect ratio, and centred; the page is landscape when the
+     * image is wider than tall.
+     * </pre>
+     *
+     * <code>IMAGE_LAYOUT_FIT_PAGE = 1;</code>
+     */
+    IMAGE_LAYOUT_FIT_PAGE(1),
+    /**
+     * <pre>
+     * A page 595 points wide with a 20 point margin. The image is scaled to
+     * the content width (555 points), top-aligned, and the page grows with it:
+     * its height is the image height plus both margins, at least 842 points
+     * and at most 14400 points (the limit of common PDF viewers). A taller
+     * image is scaled down to fit that height and centred horizontally.
+     * </pre>
+     *
+     * <code>IMAGE_LAYOUT_WIDTH_FIT = 2;</code>
+     */
+    IMAGE_LAYOUT_WIDTH_FIT(2),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <code>IMAGE_LAYOUT_UNSPECIFIED = 0;</code>
+     */
+    public static final int IMAGE_LAYOUT_UNSPECIFIED_VALUE = 0;
+    /**
+     * <pre>
+     * The default: the image is scaled to fit the page size (A4 or Letter),
+     * keeping its aspect ratio, and centred; the page is landscape when the
+     * image is wider than tall.
+     * </pre>
+     *
+     * <code>IMAGE_LAYOUT_FIT_PAGE = 1;</code>
+     */
+    public static final int IMAGE_LAYOUT_FIT_PAGE_VALUE = 1;
+    /**
+     * <pre>
+     * A page 595 points wide with a 20 point margin. The image is scaled to
+     * the content width (555 points), top-aligned, and the page grows with it:
+     * its height is the image height plus both margins, at least 842 points
+     * and at most 14400 points (the limit of common PDF viewers). A taller
+     * image is scaled down to fit that height and centred horizontally.
+     * </pre>
+     *
+     * <code>IMAGE_LAYOUT_WIDTH_FIT = 2;</code>
+     */
+    public static final int IMAGE_LAYOUT_WIDTH_FIT_VALUE = 2;
+
+
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        throw new java.lang.IllegalArgumentException(
+            "Can't get the number of an unknown enum value.");
+      }
+      return value;
+    }
+
+    /**
+     * @param value The numeric wire value of the corresponding enum entry.
+     * @return The enum associated with the given numeric wire value.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static ImageLayout valueOf(int value) {
+      return forNumber(value);
+    }
+
+    /**
+     * @param value The numeric wire value of the corresponding enum entry.
+     * @return The enum associated with the given numeric wire value.
+     */
+    public static ImageLayout forNumber(int value) {
+      switch (value) {
+        case 0: return IMAGE_LAYOUT_UNSPECIFIED;
+        case 1: return IMAGE_LAYOUT_FIT_PAGE;
+        case 2: return IMAGE_LAYOUT_WIDTH_FIT;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<ImageLayout>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        ImageLayout> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<ImageLayout>() {
+            public ImageLayout findValueByNumber(int number) {
+              return ImageLayout.forNumber(number);
+            }
+          };
+
+    public final com.google.protobuf.Descriptors.EnumValueDescriptor
+        getValueDescriptor() {
+      if (this == UNRECOGNIZED) {
+        throw new java.lang.IllegalStateException(
+            "Can't get the descriptor of an unrecognized enum value.");
+      }
+      return getDescriptor().getValues().get(ordinal());
+    }
+    public final com.google.protobuf.Descriptors.EnumDescriptor
+        getDescriptorForType() {
+      return getDescriptor();
+    }
+    public static final com.google.protobuf.Descriptors.EnumDescriptor
+        getDescriptor() {
+      return truvity.pdf.v1.Pdf.getDescriptor().getEnumTypes().get(3);
+    }
+
+    private static final ImageLayout[] VALUES = values();
+
+    public static ImageLayout valueOf(
+        com.google.protobuf.Descriptors.EnumValueDescriptor desc) {
+      if (desc.getType() != getDescriptor()) {
+        throw new java.lang.IllegalArgumentException(
+          "EnumValueDescriptor is not for this type.");
+      }
+      if (desc.getIndex() == -1) {
+        return UNRECOGNIZED;
+      }
+      return VALUES[desc.getIndex()];
+    }
+
+    private final int value;
+
+    private ImageLayout(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:truvity.pdf.v1.ImageLayout)
+  }
+
   public interface CreateInputRequestOrBuilder extends
       // @@protoc_insertion_point(interface_extends:truvity.pdf.v1.CreateInputRequest)
       com.google.protobuf.MessageOrBuilder {
@@ -25128,7 +25277,8 @@ java.lang.String defaultValue) {
 
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25137,7 +25287,8 @@ java.lang.String defaultValue) {
     boolean hasPageSize();
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25146,12 +25297,38 @@ java.lang.String defaultValue) {
     truvity.pdf.v1.Pdf.PageSize getPageSize();
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
      */
     truvity.pdf.v1.Pdf.PageSizeOrBuilder getPageSizeOrBuilder();
+
+    /**
+     * <pre>
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * </pre>
+     *
+     * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+     * @return The enum numeric value on the wire for imageLayout.
+     */
+    int getImageLayoutValue();
+    /**
+     * <pre>
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * </pre>
+     *
+     * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+     * @return The imageLayout.
+     */
+    truvity.pdf.v1.Pdf.ImageLayout getImageLayout();
   }
   /**
    * Protobuf type {@code truvity.pdf.v1.ConvertOptions}
@@ -25167,6 +25344,7 @@ java.lang.String defaultValue) {
     }
     private ConvertOptions() {
       kind_ = 0;
+      imageLayout_ = 0;
     }
 
     @java.lang.Override
@@ -25212,7 +25390,8 @@ java.lang.String defaultValue) {
     private truvity.pdf.v1.Pdf.PageSize pageSize_;
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25224,7 +25403,8 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25236,7 +25416,8 @@ java.lang.String defaultValue) {
     }
     /**
      * <pre>
-     * "A4" (default) or "Letter" by name.
+     * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+     * be unset or "A4": that layout has its own fixed page width.
      * </pre>
      *
      * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25244,6 +25425,38 @@ java.lang.String defaultValue) {
     @java.lang.Override
     public truvity.pdf.v1.Pdf.PageSizeOrBuilder getPageSizeOrBuilder() {
       return pageSize_ == null ? truvity.pdf.v1.Pdf.PageSize.getDefaultInstance() : pageSize_;
+    }
+
+    public static final int IMAGE_LAYOUT_FIELD_NUMBER = 3;
+    private int imageLayout_ = 0;
+    /**
+     * <pre>
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * </pre>
+     *
+     * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+     * @return The enum numeric value on the wire for imageLayout.
+     */
+    @java.lang.Override public int getImageLayoutValue() {
+      return imageLayout_;
+    }
+    /**
+     * <pre>
+     * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+     * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+     * refused. The layout is part of the output's identity: two layouts of one
+     * input never share a stored result.
+     * </pre>
+     *
+     * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+     * @return The imageLayout.
+     */
+    @java.lang.Override public truvity.pdf.v1.Pdf.ImageLayout getImageLayout() {
+      truvity.pdf.v1.Pdf.ImageLayout result = truvity.pdf.v1.Pdf.ImageLayout.forNumber(imageLayout_);
+      return result == null ? truvity.pdf.v1.Pdf.ImageLayout.UNRECOGNIZED : result;
     }
 
     private byte memoizedIsInitialized = -1;
@@ -25266,6 +25479,9 @@ java.lang.String defaultValue) {
       if (((bitField0_ & 0x00000001) != 0)) {
         output.writeMessage(2, getPageSize());
       }
+      if (imageLayout_ != truvity.pdf.v1.Pdf.ImageLayout.IMAGE_LAYOUT_UNSPECIFIED.getNumber()) {
+        output.writeEnum(3, imageLayout_);
+      }
       getUnknownFields().writeTo(output);
     }
 
@@ -25282,6 +25498,10 @@ java.lang.String defaultValue) {
       if (((bitField0_ & 0x00000001) != 0)) {
         size += com.google.protobuf.CodedOutputStream
           .computeMessageSize(2, getPageSize());
+      }
+      if (imageLayout_ != truvity.pdf.v1.Pdf.ImageLayout.IMAGE_LAYOUT_UNSPECIFIED.getNumber()) {
+        size += com.google.protobuf.CodedOutputStream
+          .computeEnumSize(3, imageLayout_);
       }
       size += getUnknownFields().getSerializedSize();
       memoizedSize = size;
@@ -25304,6 +25524,7 @@ java.lang.String defaultValue) {
         if (!getPageSize()
             .equals(other.getPageSize())) return false;
       }
+      if (imageLayout_ != other.imageLayout_) return false;
       if (!getUnknownFields().equals(other.getUnknownFields())) return false;
       return true;
     }
@@ -25321,6 +25542,8 @@ java.lang.String defaultValue) {
         hash = (37 * hash) + PAGE_SIZE_FIELD_NUMBER;
         hash = (53 * hash) + getPageSize().hashCode();
       }
+      hash = (37 * hash) + IMAGE_LAYOUT_FIELD_NUMBER;
+      hash = (53 * hash) + imageLayout_;
       hash = (29 * hash) + getUnknownFields().hashCode();
       memoizedHashCode = hash;
       return hash;
@@ -25464,6 +25687,7 @@ java.lang.String defaultValue) {
           pageSizeBuilder_.dispose();
           pageSizeBuilder_ = null;
         }
+        imageLayout_ = 0;
         return this;
       }
 
@@ -25506,6 +25730,9 @@ java.lang.String defaultValue) {
               ? pageSize_
               : pageSizeBuilder_.build();
           to_bitField0_ |= 0x00000001;
+        }
+        if (((from_bitField0_ & 0x00000004) != 0)) {
+          result.imageLayout_ = imageLayout_;
         }
         result.bitField0_ |= to_bitField0_;
       }
@@ -25560,6 +25787,9 @@ java.lang.String defaultValue) {
         if (other.hasPageSize()) {
           mergePageSize(other.getPageSize());
         }
+        if (other.imageLayout_ != 0) {
+          setImageLayoutValue(other.getImageLayoutValue());
+        }
         this.mergeUnknownFields(other.getUnknownFields());
         onChanged();
         return this;
@@ -25598,6 +25828,11 @@ java.lang.String defaultValue) {
                 bitField0_ |= 0x00000002;
                 break;
               } // case 18
+              case 24: {
+                imageLayout_ = input.readEnum();
+                bitField0_ |= 0x00000004;
+                break;
+              } // case 24
               default: {
                 if (!super.parseUnknownField(input, extensionRegistry, tag)) {
                   done = true; // was an endgroup tag
@@ -25673,7 +25908,8 @@ java.lang.String defaultValue) {
           truvity.pdf.v1.Pdf.PageSize, truvity.pdf.v1.Pdf.PageSize.Builder, truvity.pdf.v1.Pdf.PageSizeOrBuilder> pageSizeBuilder_;
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25684,7 +25920,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25699,7 +25936,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25719,7 +25957,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25737,7 +25976,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25762,7 +26002,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25779,7 +26020,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25791,7 +26033,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25806,7 +26049,8 @@ java.lang.String defaultValue) {
       }
       /**
        * <pre>
-       * "A4" (default) or "Letter" by name.
+       * "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+       * be unset or "A4": that layout has its own fixed page width.
        * </pre>
        *
        * <code>.truvity.pdf.v1.PageSize page_size = 2 [json_name = "pageSize"];</code>
@@ -25823,6 +26067,94 @@ java.lang.String defaultValue) {
           pageSize_ = null;
         }
         return pageSizeBuilder_;
+      }
+
+      private int imageLayout_ = 0;
+      /**
+       * <pre>
+       * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+       * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+       * refused. The layout is part of the output's identity: two layouts of one
+       * input never share a stored result.
+       * </pre>
+       *
+       * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+       * @return The enum numeric value on the wire for imageLayout.
+       */
+      @java.lang.Override public int getImageLayoutValue() {
+        return imageLayout_;
+      }
+      /**
+       * <pre>
+       * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+       * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+       * refused. The layout is part of the output's identity: two layouts of one
+       * input never share a stored result.
+       * </pre>
+       *
+       * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+       * @param value The enum numeric value on the wire for imageLayout to set.
+       * @return This builder for chaining.
+       */
+      public Builder setImageLayoutValue(int value) {
+        imageLayout_ = value;
+        bitField0_ |= 0x00000004;
+        onChanged();
+        return this;
+      }
+      /**
+       * <pre>
+       * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+       * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+       * refused. The layout is part of the output's identity: two layouts of one
+       * input never share a stored result.
+       * </pre>
+       *
+       * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+       * @return The imageLayout.
+       */
+      @java.lang.Override
+      public truvity.pdf.v1.Pdf.ImageLayout getImageLayout() {
+        truvity.pdf.v1.Pdf.ImageLayout result = truvity.pdf.v1.Pdf.ImageLayout.forNumber(imageLayout_);
+        return result == null ? truvity.pdf.v1.Pdf.ImageLayout.UNRECOGNIZED : result;
+      }
+      /**
+       * <pre>
+       * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+       * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+       * refused. The layout is part of the output's identity: two layouts of one
+       * input never share a stored result.
+       * </pre>
+       *
+       * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+       * @param value The imageLayout to set.
+       * @return This builder for chaining.
+       */
+      public Builder setImageLayout(truvity.pdf.v1.Pdf.ImageLayout value) {
+        if (value == null) {
+          throw new NullPointerException();
+        }
+        bitField0_ |= 0x00000004;
+        imageLayout_ = value.getNumber();
+        onChanged();
+        return this;
+      }
+      /**
+       * <pre>
+       * How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+       * IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+       * refused. The layout is part of the output's identity: two layouts of one
+       * input never share a stored result.
+       * </pre>
+       *
+       * <code>.truvity.pdf.v1.ImageLayout image_layout = 3 [json_name = "imageLayout"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearImageLayout() {
+        bitField0_ = (bitField0_ & ~0x00000004);
+        imageLayout_ = 0;
+        onChanged();
+        return this;
       }
       @java.lang.Override
       public final Builder setUnknownFields(
@@ -26134,41 +26466,45 @@ java.lang.String defaultValue) {
       "top\022\024\n\005right\030\002 \001(\tR\005right\022\026\n\006bottom\030\003 \001(" +
       "\tR\006bottom\022\022\n\004left\030\004 \001(\tR\004left\"V\n\005Ready\022\022" +
       "\n\004flag\030\001 \001(\010R\004flag\022\032\n\010selector\030\002 \001(\tR\010se" +
-      "lector\022\035\n\ntimeout_ms\030\003 \001(\005R\ttimeoutMs\"x\n" +
-      "\016ConvertOptions\022/\n\004kind\030\001 \001(\0162\033.truvity." +
-      "pdf.v1.ConvertKindR\004kind\0225\n\tpage_size\030\002 " +
-      "\001(\0132\030.truvity.pdf.v1.PageSizeR\010pageSize*" +
-      "h\n\017ThumbnailFormat\022 \n\034THUMBNAIL_FORMAT_U" +
-      "NSPECIFIED\020\000\022\030\n\024THUMBNAIL_FORMAT_PNG\020\001\022\031" +
-      "\n\025THUMBNAIL_FORMAT_WEBP\020\002*\363\001\n\rFormFieldT" +
-      "ype\022\037\n\033FORM_FIELD_TYPE_UNSPECIFIED\020\000\022\030\n\024" +
-      "FORM_FIELD_TYPE_TEXT\020\001\022\034\n\030FORM_FIELD_TYP" +
-      "E_CHECKBOX\020\002\022\031\n\025FORM_FIELD_TYPE_RADIO\020\003\022" +
-      "\031\n\025FORM_FIELD_TYPE_COMBO\020\004\022\030\n\024FORM_FIELD" +
-      "_TYPE_LIST\020\005\022\032\n\026FORM_FIELD_TYPE_BUTTON\020\006" +
-      "\022\035\n\031FORM_FIELD_TYPE_SIGNATURE\020\007*c\n\013Conve" +
-      "rtKind\022\034\n\030CONVERT_KIND_UNSPECIFIED\020\000\022\035\n\031" +
-      "CONVERT_KIND_IMAGE_TO_PDF\020\001\022\027\n\023CONVERT_K" +
-      "IND_RESIZE\020\0022\257\005\n\nPdfService\022[\n\013CreateInp" +
-      "ut\022\".truvity.pdf.v1.CreateInputRequest\032#" +
-      ".truvity.pdf.v1.CreateInputResponse\"\003\220\002\002" +
-      "\022L\n\006Render\022\035.truvity.pdf.v1.RenderReques" +
-      "t\032\036.truvity.pdf.v1.RenderResponse\"\003\220\002\002\022^" +
-      "\n\014RenderInline\022#.truvity.pdf.v1.RenderIn" +
-      "lineRequest\032$.truvity.pdf.v1.RenderInlin" +
-      "eResponse\"\003\220\002\002\022O\n\007Convert\022\036.truvity.pdf." +
-      "v1.ConvertRequest\032\037.truvity.pdf.v1.Conve" +
-      "rtResponse\"\003\220\002\002\022I\n\005Merge\022\034.truvity.pdf.v" +
-      "1.MergeRequest\032\035.truvity.pdf.v1.MergeRes" +
-      "ponse\"\003\220\002\002\022R\n\010FillForm\022\037.truvity.pdf.v1." +
-      "FillFormRequest\032 .truvity.pdf.v1.FillFor" +
-      "mResponse\"\003\220\002\002\022U\n\tThumbnail\022 .truvity.pd" +
-      "f.v1.ThumbnailRequest\032!.truvity.pdf.v1.T" +
-      "humbnailResponse\"\003\220\002\002\022O\n\007Inspect\022\036.truvi" +
-      "ty.pdf.v1.InspectRequest\032\037.truvity.pdf.v" +
-      "1.InspectResponse\"\003\220\002\002B1Z/github.com/tru" +
-      "vity/pdf/gen/truvity/pdf/v1;pdfv1b\006proto" +
-      "3"
+      "lector\022\035\n\ntimeout_ms\030\003 \001(\005R\ttimeoutMs\"\270\001" +
+      "\n\016ConvertOptions\022/\n\004kind\030\001 \001(\0162\033.truvity" +
+      ".pdf.v1.ConvertKindR\004kind\0225\n\tpage_size\030\002" +
+      " \001(\0132\030.truvity.pdf.v1.PageSizeR\010pageSize" +
+      "\022>\n\014image_layout\030\003 \001(\0162\033.truvity.pdf.v1." +
+      "ImageLayoutR\013imageLayout*h\n\017ThumbnailFor" +
+      "mat\022 \n\034THUMBNAIL_FORMAT_UNSPECIFIED\020\000\022\030\n" +
+      "\024THUMBNAIL_FORMAT_PNG\020\001\022\031\n\025THUMBNAIL_FOR" +
+      "MAT_WEBP\020\002*\363\001\n\rFormFieldType\022\037\n\033FORM_FIE" +
+      "LD_TYPE_UNSPECIFIED\020\000\022\030\n\024FORM_FIELD_TYPE" +
+      "_TEXT\020\001\022\034\n\030FORM_FIELD_TYPE_CHECKBOX\020\002\022\031\n" +
+      "\025FORM_FIELD_TYPE_RADIO\020\003\022\031\n\025FORM_FIELD_T" +
+      "YPE_COMBO\020\004\022\030\n\024FORM_FIELD_TYPE_LIST\020\005\022\032\n" +
+      "\026FORM_FIELD_TYPE_BUTTON\020\006\022\035\n\031FORM_FIELD_" +
+      "TYPE_SIGNATURE\020\007*c\n\013ConvertKind\022\034\n\030CONVE" +
+      "RT_KIND_UNSPECIFIED\020\000\022\035\n\031CONVERT_KIND_IM" +
+      "AGE_TO_PDF\020\001\022\027\n\023CONVERT_KIND_RESIZE\020\002*b\n" +
+      "\013ImageLayout\022\034\n\030IMAGE_LAYOUT_UNSPECIFIED" +
+      "\020\000\022\031\n\025IMAGE_LAYOUT_FIT_PAGE\020\001\022\032\n\026IMAGE_L" +
+      "AYOUT_WIDTH_FIT\020\0022\257\005\n\nPdfService\022[\n\013Crea" +
+      "teInput\022\".truvity.pdf.v1.CreateInputRequ" +
+      "est\032#.truvity.pdf.v1.CreateInputResponse" +
+      "\"\003\220\002\002\022L\n\006Render\022\035.truvity.pdf.v1.RenderR" +
+      "equest\032\036.truvity.pdf.v1.RenderResponse\"\003" +
+      "\220\002\002\022^\n\014RenderInline\022#.truvity.pdf.v1.Ren" +
+      "derInlineRequest\032$.truvity.pdf.v1.Render" +
+      "InlineResponse\"\003\220\002\002\022O\n\007Convert\022\036.truvity" +
+      ".pdf.v1.ConvertRequest\032\037.truvity.pdf.v1." +
+      "ConvertResponse\"\003\220\002\002\022I\n\005Merge\022\034.truvity." +
+      "pdf.v1.MergeRequest\032\035.truvity.pdf.v1.Mer" +
+      "geResponse\"\003\220\002\002\022R\n\010FillForm\022\037.truvity.pd" +
+      "f.v1.FillFormRequest\032 .truvity.pdf.v1.Fi" +
+      "llFormResponse\"\003\220\002\002\022U\n\tThumbnail\022 .truvi" +
+      "ty.pdf.v1.ThumbnailRequest\032!.truvity.pdf" +
+      ".v1.ThumbnailResponse\"\003\220\002\002\022O\n\007Inspect\022\036." +
+      "truvity.pdf.v1.InspectRequest\032\037.truvity." +
+      "pdf.v1.InspectResponse\"\003\220\002\002B1Z/github.co" +
+      "m/truvity/pdf/gen/truvity/pdf/v1;pdfv1b\006" +
+      "proto3"
     };
     descriptor = com.google.protobuf.Descriptors.FileDescriptor
       .internalBuildGeneratedFileFrom(descriptorData,
@@ -26348,7 +26684,7 @@ java.lang.String defaultValue) {
     internal_static_truvity_pdf_v1_ConvertOptions_fieldAccessorTable = new
       com.google.protobuf.GeneratedMessageV3.FieldAccessorTable(
         internal_static_truvity_pdf_v1_ConvertOptions_descriptor,
-        new java.lang.String[] { "Kind", "PageSize", });
+        new java.lang.String[] { "Kind", "PageSize", "ImageLayout", });
     com.google.protobuf.TimestampProto.getDescriptor();
   }
 

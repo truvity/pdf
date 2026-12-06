@@ -195,6 +195,64 @@ func (ConvertKind) EnumDescriptor() ([]byte, []int) {
 	return file_truvity_pdf_v1_pdf_proto_rawDescGZIP(), []int{2}
 }
 
+// ImageLayout is the page layout of CONVERT_KIND_IMAGE_TO_PDF.
+type ImageLayout int32
+
+const (
+	ImageLayout_IMAGE_LAYOUT_UNSPECIFIED ImageLayout = 0
+	// The default: the image is scaled to fit the page size (A4 or Letter),
+	// keeping its aspect ratio, and centred; the page is landscape when the
+	// image is wider than tall.
+	ImageLayout_IMAGE_LAYOUT_FIT_PAGE ImageLayout = 1
+	// A page 595 points wide with a 20 point margin. The image is scaled to
+	// the content width (555 points), top-aligned, and the page grows with it:
+	// its height is the image height plus both margins, at least 842 points
+	// and at most 14400 points (the limit of common PDF viewers). A taller
+	// image is scaled down to fit that height and centred horizontally.
+	ImageLayout_IMAGE_LAYOUT_WIDTH_FIT ImageLayout = 2
+)
+
+// Enum value maps for ImageLayout.
+var (
+	ImageLayout_name = map[int32]string{
+		0: "IMAGE_LAYOUT_UNSPECIFIED",
+		1: "IMAGE_LAYOUT_FIT_PAGE",
+		2: "IMAGE_LAYOUT_WIDTH_FIT",
+	}
+	ImageLayout_value = map[string]int32{
+		"IMAGE_LAYOUT_UNSPECIFIED": 0,
+		"IMAGE_LAYOUT_FIT_PAGE":    1,
+		"IMAGE_LAYOUT_WIDTH_FIT":   2,
+	}
+)
+
+func (x ImageLayout) Enum() *ImageLayout {
+	p := new(ImageLayout)
+	*p = x
+	return p
+}
+
+func (x ImageLayout) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ImageLayout) Descriptor() protoreflect.EnumDescriptor {
+	return file_truvity_pdf_v1_pdf_proto_enumTypes[3].Descriptor()
+}
+
+func (ImageLayout) Type() protoreflect.EnumType {
+	return &file_truvity_pdf_v1_pdf_proto_enumTypes[3]
+}
+
+func (x ImageLayout) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ImageLayout.Descriptor instead.
+func (ImageLayout) EnumDescriptor() ([]byte, []int) {
+	return file_truvity_pdf_v1_pdf_proto_rawDescGZIP(), []int{3}
+}
+
 type CreateInputRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Lowercase hex SHA-256 of the bytes to be uploaded.
@@ -1904,8 +1962,14 @@ func (x *Ready) GetTimeoutMs() int32 {
 type ConvertOptions struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  ConvertKind            `protobuf:"varint,1,opt,name=kind,proto3,enum=truvity.pdf.v1.ConvertKind" json:"kind,omitempty"`
-	// "A4" (default) or "Letter" by name.
-	PageSize      *PageSize `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// "A4" (default) or "Letter" by name. With IMAGE_LAYOUT_WIDTH_FIT it must
+	// be unset or "A4": that layout has its own fixed page width.
+	PageSize *PageSize `protobuf:"bytes,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// How CONVERT_KIND_IMAGE_TO_PDF lays the image out. Unspecified means
+	// IMAGE_LAYOUT_FIT_PAGE. Setting anything else with another kind is
+	// refused. The layout is part of the output's identity: two layouts of one
+	// input never share a stored result.
+	ImageLayout   ImageLayout `protobuf:"varint,3,opt,name=image_layout,json=imageLayout,proto3,enum=truvity.pdf.v1.ImageLayout" json:"image_layout,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1952,6 +2016,13 @@ func (x *ConvertOptions) GetPageSize() *PageSize {
 		return x.PageSize
 	}
 	return nil
+}
+
+func (x *ConvertOptions) GetImageLayout() ImageLayout {
+	if x != nil {
+		return x.ImageLayout
+	}
+	return ImageLayout_IMAGE_LAYOUT_UNSPECIFIED
 }
 
 var File_truvity_pdf_v1_pdf_proto protoreflect.FileDescriptor
@@ -2085,10 +2156,11 @@ const file_truvity_pdf_v1_pdf_proto_rawDesc = "" +
 	"\x04flag\x18\x01 \x01(\bR\x04flag\x12\x1a\n" +
 	"\bselector\x18\x02 \x01(\tR\bselector\x12\x1d\n" +
 	"\n" +
-	"timeout_ms\x18\x03 \x01(\x05R\ttimeoutMs\"x\n" +
+	"timeout_ms\x18\x03 \x01(\x05R\ttimeoutMs\"\xb8\x01\n" +
 	"\x0eConvertOptions\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.truvity.pdf.v1.ConvertKindR\x04kind\x125\n" +
-	"\tpage_size\x18\x02 \x01(\v2\x18.truvity.pdf.v1.PageSizeR\bpageSize*h\n" +
+	"\tpage_size\x18\x02 \x01(\v2\x18.truvity.pdf.v1.PageSizeR\bpageSize\x12>\n" +
+	"\fimage_layout\x18\x03 \x01(\x0e2\x1b.truvity.pdf.v1.ImageLayoutR\vimageLayout*h\n" +
 	"\x0fThumbnailFormat\x12 \n" +
 	"\x1cTHUMBNAIL_FORMAT_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14THUMBNAIL_FORMAT_PNG\x10\x01\x12\x19\n" +
@@ -2105,7 +2177,11 @@ const file_truvity_pdf_v1_pdf_proto_rawDesc = "" +
 	"\vConvertKind\x12\x1c\n" +
 	"\x18CONVERT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CONVERT_KIND_IMAGE_TO_PDF\x10\x01\x12\x17\n" +
-	"\x13CONVERT_KIND_RESIZE\x10\x022\xaf\x05\n" +
+	"\x13CONVERT_KIND_RESIZE\x10\x02*b\n" +
+	"\vImageLayout\x12\x1c\n" +
+	"\x18IMAGE_LAYOUT_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15IMAGE_LAYOUT_FIT_PAGE\x10\x01\x12\x1a\n" +
+	"\x16IMAGE_LAYOUT_WIDTH_FIT\x10\x022\xaf\x05\n" +
 	"\n" +
 	"PdfService\x12[\n" +
 	"\vCreateInput\x12\".truvity.pdf.v1.CreateInputRequest\x1a#.truvity.pdf.v1.CreateInputResponse\"\x03\x90\x02\x02\x12L\n" +
@@ -2129,90 +2205,92 @@ func file_truvity_pdf_v1_pdf_proto_rawDescGZIP() []byte {
 	return file_truvity_pdf_v1_pdf_proto_rawDescData
 }
 
-var file_truvity_pdf_v1_pdf_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_truvity_pdf_v1_pdf_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_truvity_pdf_v1_pdf_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_truvity_pdf_v1_pdf_proto_goTypes = []any{
 	(ThumbnailFormat)(0),          // 0: truvity.pdf.v1.ThumbnailFormat
 	(FormFieldType)(0),            // 1: truvity.pdf.v1.FormFieldType
 	(ConvertKind)(0),              // 2: truvity.pdf.v1.ConvertKind
-	(*CreateInputRequest)(nil),    // 3: truvity.pdf.v1.CreateInputRequest
-	(*CreateInputResponse)(nil),   // 4: truvity.pdf.v1.CreateInputResponse
-	(*RenderRequest)(nil),         // 5: truvity.pdf.v1.RenderRequest
-	(*RenderResponse)(nil),        // 6: truvity.pdf.v1.RenderResponse
-	(*RenderInlineRequest)(nil),   // 7: truvity.pdf.v1.RenderInlineRequest
-	(*RenderInlineResponse)(nil),  // 8: truvity.pdf.v1.RenderInlineResponse
-	(*ConvertRequest)(nil),        // 9: truvity.pdf.v1.ConvertRequest
-	(*ConvertResponse)(nil),       // 10: truvity.pdf.v1.ConvertResponse
-	(*MergeRequest)(nil),          // 11: truvity.pdf.v1.MergeRequest
-	(*MergeResponse)(nil),         // 12: truvity.pdf.v1.MergeResponse
-	(*FillFormRequest)(nil),       // 13: truvity.pdf.v1.FillFormRequest
-	(*FillFormResponse)(nil),      // 14: truvity.pdf.v1.FillFormResponse
-	(*FontOptions)(nil),           // 15: truvity.pdf.v1.FontOptions
-	(*ThumbnailRequest)(nil),      // 16: truvity.pdf.v1.ThumbnailRequest
-	(*ThumbnailResponse)(nil),     // 17: truvity.pdf.v1.ThumbnailResponse
-	(*InspectRequest)(nil),        // 18: truvity.pdf.v1.InspectRequest
-	(*InspectResponse)(nil),       // 19: truvity.pdf.v1.InspectResponse
-	(*PageInfo)(nil),              // 20: truvity.pdf.v1.PageInfo
-	(*FormField)(nil),             // 21: truvity.pdf.v1.FormField
-	(*Output)(nil),                // 22: truvity.pdf.v1.Output
-	(*RenderStats)(nil),           // 23: truvity.pdf.v1.RenderStats
-	(*RenderOptions)(nil),         // 24: truvity.pdf.v1.RenderOptions
-	(*PageSize)(nil),              // 25: truvity.pdf.v1.PageSize
-	(*CustomPageSize)(nil),        // 26: truvity.pdf.v1.CustomPageSize
-	(*Margin)(nil),                // 27: truvity.pdf.v1.Margin
-	(*Ready)(nil),                 // 28: truvity.pdf.v1.Ready
-	(*ConvertOptions)(nil),        // 29: truvity.pdf.v1.ConvertOptions
-	nil,                           // 30: truvity.pdf.v1.CreateInputResponse.UploadHeadersEntry
-	nil,                           // 31: truvity.pdf.v1.FillFormRequest.FieldsEntry
-	(*timestamppb.Timestamp)(nil), // 32: google.protobuf.Timestamp
+	(ImageLayout)(0),              // 3: truvity.pdf.v1.ImageLayout
+	(*CreateInputRequest)(nil),    // 4: truvity.pdf.v1.CreateInputRequest
+	(*CreateInputResponse)(nil),   // 5: truvity.pdf.v1.CreateInputResponse
+	(*RenderRequest)(nil),         // 6: truvity.pdf.v1.RenderRequest
+	(*RenderResponse)(nil),        // 7: truvity.pdf.v1.RenderResponse
+	(*RenderInlineRequest)(nil),   // 8: truvity.pdf.v1.RenderInlineRequest
+	(*RenderInlineResponse)(nil),  // 9: truvity.pdf.v1.RenderInlineResponse
+	(*ConvertRequest)(nil),        // 10: truvity.pdf.v1.ConvertRequest
+	(*ConvertResponse)(nil),       // 11: truvity.pdf.v1.ConvertResponse
+	(*MergeRequest)(nil),          // 12: truvity.pdf.v1.MergeRequest
+	(*MergeResponse)(nil),         // 13: truvity.pdf.v1.MergeResponse
+	(*FillFormRequest)(nil),       // 14: truvity.pdf.v1.FillFormRequest
+	(*FillFormResponse)(nil),      // 15: truvity.pdf.v1.FillFormResponse
+	(*FontOptions)(nil),           // 16: truvity.pdf.v1.FontOptions
+	(*ThumbnailRequest)(nil),      // 17: truvity.pdf.v1.ThumbnailRequest
+	(*ThumbnailResponse)(nil),     // 18: truvity.pdf.v1.ThumbnailResponse
+	(*InspectRequest)(nil),        // 19: truvity.pdf.v1.InspectRequest
+	(*InspectResponse)(nil),       // 20: truvity.pdf.v1.InspectResponse
+	(*PageInfo)(nil),              // 21: truvity.pdf.v1.PageInfo
+	(*FormField)(nil),             // 22: truvity.pdf.v1.FormField
+	(*Output)(nil),                // 23: truvity.pdf.v1.Output
+	(*RenderStats)(nil),           // 24: truvity.pdf.v1.RenderStats
+	(*RenderOptions)(nil),         // 25: truvity.pdf.v1.RenderOptions
+	(*PageSize)(nil),              // 26: truvity.pdf.v1.PageSize
+	(*CustomPageSize)(nil),        // 27: truvity.pdf.v1.CustomPageSize
+	(*Margin)(nil),                // 28: truvity.pdf.v1.Margin
+	(*Ready)(nil),                 // 29: truvity.pdf.v1.Ready
+	(*ConvertOptions)(nil),        // 30: truvity.pdf.v1.ConvertOptions
+	nil,                           // 31: truvity.pdf.v1.CreateInputResponse.UploadHeadersEntry
+	nil,                           // 32: truvity.pdf.v1.FillFormRequest.FieldsEntry
+	(*timestamppb.Timestamp)(nil), // 33: google.protobuf.Timestamp
 }
 var file_truvity_pdf_v1_pdf_proto_depIdxs = []int32{
-	30, // 0: truvity.pdf.v1.CreateInputResponse.upload_headers:type_name -> truvity.pdf.v1.CreateInputResponse.UploadHeadersEntry
-	32, // 1: truvity.pdf.v1.CreateInputResponse.expires_at:type_name -> google.protobuf.Timestamp
-	24, // 2: truvity.pdf.v1.RenderRequest.options:type_name -> truvity.pdf.v1.RenderOptions
-	22, // 3: truvity.pdf.v1.RenderResponse.output:type_name -> truvity.pdf.v1.Output
-	24, // 4: truvity.pdf.v1.RenderInlineRequest.options:type_name -> truvity.pdf.v1.RenderOptions
-	22, // 5: truvity.pdf.v1.RenderInlineResponse.output:type_name -> truvity.pdf.v1.Output
-	29, // 6: truvity.pdf.v1.ConvertRequest.options:type_name -> truvity.pdf.v1.ConvertOptions
-	22, // 7: truvity.pdf.v1.ConvertResponse.output:type_name -> truvity.pdf.v1.Output
-	22, // 8: truvity.pdf.v1.MergeResponse.output:type_name -> truvity.pdf.v1.Output
-	31, // 9: truvity.pdf.v1.FillFormRequest.fields:type_name -> truvity.pdf.v1.FillFormRequest.FieldsEntry
-	15, // 10: truvity.pdf.v1.FillFormRequest.font:type_name -> truvity.pdf.v1.FontOptions
-	22, // 11: truvity.pdf.v1.FillFormResponse.output:type_name -> truvity.pdf.v1.Output
+	31, // 0: truvity.pdf.v1.CreateInputResponse.upload_headers:type_name -> truvity.pdf.v1.CreateInputResponse.UploadHeadersEntry
+	33, // 1: truvity.pdf.v1.CreateInputResponse.expires_at:type_name -> google.protobuf.Timestamp
+	25, // 2: truvity.pdf.v1.RenderRequest.options:type_name -> truvity.pdf.v1.RenderOptions
+	23, // 3: truvity.pdf.v1.RenderResponse.output:type_name -> truvity.pdf.v1.Output
+	25, // 4: truvity.pdf.v1.RenderInlineRequest.options:type_name -> truvity.pdf.v1.RenderOptions
+	23, // 5: truvity.pdf.v1.RenderInlineResponse.output:type_name -> truvity.pdf.v1.Output
+	30, // 6: truvity.pdf.v1.ConvertRequest.options:type_name -> truvity.pdf.v1.ConvertOptions
+	23, // 7: truvity.pdf.v1.ConvertResponse.output:type_name -> truvity.pdf.v1.Output
+	23, // 8: truvity.pdf.v1.MergeResponse.output:type_name -> truvity.pdf.v1.Output
+	32, // 9: truvity.pdf.v1.FillFormRequest.fields:type_name -> truvity.pdf.v1.FillFormRequest.FieldsEntry
+	16, // 10: truvity.pdf.v1.FillFormRequest.font:type_name -> truvity.pdf.v1.FontOptions
+	23, // 11: truvity.pdf.v1.FillFormResponse.output:type_name -> truvity.pdf.v1.Output
 	0,  // 12: truvity.pdf.v1.ThumbnailRequest.format:type_name -> truvity.pdf.v1.ThumbnailFormat
-	32, // 13: truvity.pdf.v1.ThumbnailResponse.expires_at:type_name -> google.protobuf.Timestamp
-	20, // 14: truvity.pdf.v1.InspectResponse.pages:type_name -> truvity.pdf.v1.PageInfo
-	21, // 15: truvity.pdf.v1.InspectResponse.fields:type_name -> truvity.pdf.v1.FormField
+	33, // 13: truvity.pdf.v1.ThumbnailResponse.expires_at:type_name -> google.protobuf.Timestamp
+	21, // 14: truvity.pdf.v1.InspectResponse.pages:type_name -> truvity.pdf.v1.PageInfo
+	22, // 15: truvity.pdf.v1.InspectResponse.fields:type_name -> truvity.pdf.v1.FormField
 	1,  // 16: truvity.pdf.v1.FormField.type:type_name -> truvity.pdf.v1.FormFieldType
-	32, // 17: truvity.pdf.v1.Output.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 18: truvity.pdf.v1.Output.stats:type_name -> truvity.pdf.v1.RenderStats
-	25, // 19: truvity.pdf.v1.RenderOptions.page_size:type_name -> truvity.pdf.v1.PageSize
-	27, // 20: truvity.pdf.v1.RenderOptions.margin:type_name -> truvity.pdf.v1.Margin
-	28, // 21: truvity.pdf.v1.RenderOptions.ready:type_name -> truvity.pdf.v1.Ready
-	26, // 22: truvity.pdf.v1.PageSize.custom:type_name -> truvity.pdf.v1.CustomPageSize
+	33, // 17: truvity.pdf.v1.Output.expires_at:type_name -> google.protobuf.Timestamp
+	24, // 18: truvity.pdf.v1.Output.stats:type_name -> truvity.pdf.v1.RenderStats
+	26, // 19: truvity.pdf.v1.RenderOptions.page_size:type_name -> truvity.pdf.v1.PageSize
+	28, // 20: truvity.pdf.v1.RenderOptions.margin:type_name -> truvity.pdf.v1.Margin
+	29, // 21: truvity.pdf.v1.RenderOptions.ready:type_name -> truvity.pdf.v1.Ready
+	27, // 22: truvity.pdf.v1.PageSize.custom:type_name -> truvity.pdf.v1.CustomPageSize
 	2,  // 23: truvity.pdf.v1.ConvertOptions.kind:type_name -> truvity.pdf.v1.ConvertKind
-	25, // 24: truvity.pdf.v1.ConvertOptions.page_size:type_name -> truvity.pdf.v1.PageSize
-	3,  // 25: truvity.pdf.v1.PdfService.CreateInput:input_type -> truvity.pdf.v1.CreateInputRequest
-	5,  // 26: truvity.pdf.v1.PdfService.Render:input_type -> truvity.pdf.v1.RenderRequest
-	7,  // 27: truvity.pdf.v1.PdfService.RenderInline:input_type -> truvity.pdf.v1.RenderInlineRequest
-	9,  // 28: truvity.pdf.v1.PdfService.Convert:input_type -> truvity.pdf.v1.ConvertRequest
-	11, // 29: truvity.pdf.v1.PdfService.Merge:input_type -> truvity.pdf.v1.MergeRequest
-	13, // 30: truvity.pdf.v1.PdfService.FillForm:input_type -> truvity.pdf.v1.FillFormRequest
-	16, // 31: truvity.pdf.v1.PdfService.Thumbnail:input_type -> truvity.pdf.v1.ThumbnailRequest
-	18, // 32: truvity.pdf.v1.PdfService.Inspect:input_type -> truvity.pdf.v1.InspectRequest
-	4,  // 33: truvity.pdf.v1.PdfService.CreateInput:output_type -> truvity.pdf.v1.CreateInputResponse
-	6,  // 34: truvity.pdf.v1.PdfService.Render:output_type -> truvity.pdf.v1.RenderResponse
-	8,  // 35: truvity.pdf.v1.PdfService.RenderInline:output_type -> truvity.pdf.v1.RenderInlineResponse
-	10, // 36: truvity.pdf.v1.PdfService.Convert:output_type -> truvity.pdf.v1.ConvertResponse
-	12, // 37: truvity.pdf.v1.PdfService.Merge:output_type -> truvity.pdf.v1.MergeResponse
-	14, // 38: truvity.pdf.v1.PdfService.FillForm:output_type -> truvity.pdf.v1.FillFormResponse
-	17, // 39: truvity.pdf.v1.PdfService.Thumbnail:output_type -> truvity.pdf.v1.ThumbnailResponse
-	19, // 40: truvity.pdf.v1.PdfService.Inspect:output_type -> truvity.pdf.v1.InspectResponse
-	33, // [33:41] is the sub-list for method output_type
-	25, // [25:33] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	26, // 24: truvity.pdf.v1.ConvertOptions.page_size:type_name -> truvity.pdf.v1.PageSize
+	3,  // 25: truvity.pdf.v1.ConvertOptions.image_layout:type_name -> truvity.pdf.v1.ImageLayout
+	4,  // 26: truvity.pdf.v1.PdfService.CreateInput:input_type -> truvity.pdf.v1.CreateInputRequest
+	6,  // 27: truvity.pdf.v1.PdfService.Render:input_type -> truvity.pdf.v1.RenderRequest
+	8,  // 28: truvity.pdf.v1.PdfService.RenderInline:input_type -> truvity.pdf.v1.RenderInlineRequest
+	10, // 29: truvity.pdf.v1.PdfService.Convert:input_type -> truvity.pdf.v1.ConvertRequest
+	12, // 30: truvity.pdf.v1.PdfService.Merge:input_type -> truvity.pdf.v1.MergeRequest
+	14, // 31: truvity.pdf.v1.PdfService.FillForm:input_type -> truvity.pdf.v1.FillFormRequest
+	17, // 32: truvity.pdf.v1.PdfService.Thumbnail:input_type -> truvity.pdf.v1.ThumbnailRequest
+	19, // 33: truvity.pdf.v1.PdfService.Inspect:input_type -> truvity.pdf.v1.InspectRequest
+	5,  // 34: truvity.pdf.v1.PdfService.CreateInput:output_type -> truvity.pdf.v1.CreateInputResponse
+	7,  // 35: truvity.pdf.v1.PdfService.Render:output_type -> truvity.pdf.v1.RenderResponse
+	9,  // 36: truvity.pdf.v1.PdfService.RenderInline:output_type -> truvity.pdf.v1.RenderInlineResponse
+	11, // 37: truvity.pdf.v1.PdfService.Convert:output_type -> truvity.pdf.v1.ConvertResponse
+	13, // 38: truvity.pdf.v1.PdfService.Merge:output_type -> truvity.pdf.v1.MergeResponse
+	15, // 39: truvity.pdf.v1.PdfService.FillForm:output_type -> truvity.pdf.v1.FillFormResponse
+	18, // 40: truvity.pdf.v1.PdfService.Thumbnail:output_type -> truvity.pdf.v1.ThumbnailResponse
+	20, // 41: truvity.pdf.v1.PdfService.Inspect:output_type -> truvity.pdf.v1.InspectResponse
+	34, // [34:42] is the sub-list for method output_type
+	26, // [26:34] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_truvity_pdf_v1_pdf_proto_init() }
@@ -2230,7 +2308,7 @@ func file_truvity_pdf_v1_pdf_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_truvity_pdf_v1_pdf_proto_rawDesc), len(file_truvity_pdf_v1_pdf_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,

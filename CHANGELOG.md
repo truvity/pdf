@@ -4,6 +4,26 @@ Release notes are written per tag, newest first.
 
 ## Unreleased
 
+- Convert: `ConvertOptions.image_layout` (`ImageLayout`) selects the page
+  layout of `CONVERT_KIND_IMAGE_TO_PDF`. `IMAGE_LAYOUT_FIT_PAGE` is the
+  default and the behaviour until now. `IMAGE_LAYOUT_WIDTH_FIT` is the layout
+  of an existing consumer converter: a page 595 pt wide with a 20 pt margin,
+  the image scaled to the content width and top-aligned, the page as tall as
+  the image needs (at least 842 pt), and at most 14400 pt, above which the
+  image is scaled down and centred. The layout is part of the output's key,
+  so two layouts of one input never share a stored result. The new field is
+  backward compatible; the generated clients are regenerated.
+- `PDF_MAX_PAGES` is enforced on Merge (all inputs together) and on Convert
+  `CONVERT_KIND_RESIZE`, not only on Render. `toolbox.Resize` and
+  `toolbox.Merge` take a `PDFLimits` argument.
+- Convert has its own deadline, `PDF_CONVERT_TIMEOUT` (default 26 s), below
+  the 29 s at which Lambda and API Gateway give up: a call that overruns it
+  fails with `deadline_exceeded` (`Timeout`) and is logged and counted.
+- On Lambda the Go runtime's soft memory limit is set at start to 85% of the
+  function's memory, so the collector works harder instead of Lambda killing
+  the process; an explicit `GOMEMLIMIT` wins.
+- `PDF_MAX_INPUT_BYTES` may be raised to 50 MiB; a larger value is refused at
+  start. The default stays 25 MiB until the large-input measurement passes.
 - Harden the Pulumi program before its first deploy (`deploy/`):
   `pdf:keyAlias` sets the KMS alias (default `alias/<name>`); every taggable
   resource carries `project=platform`, `pdf:tags` adds to it and a `project`

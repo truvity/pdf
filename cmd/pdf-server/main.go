@@ -14,9 +14,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
+	"github.com/truvity/pdf/config"
 	"github.com/truvity/pdf/internal/app"
 	"github.com/truvity/pdf/telemetry"
 )
@@ -34,6 +36,13 @@ func run() error {
 		return err
 	}
 	defer func() { _ = a.Close() }()
+	// A soft limit on the Go heap, below the function's memory, so a large
+	// input makes the collector work harder instead of Lambda killing the
+	// process.
+	if limit := config.MemoryLimit(app.Getenv); limit > 0 {
+		debug.SetMemoryLimit(limit)
+		a.Logger.Info("memory limit set", slog.Int64("memory_limit_bytes", limit))
+	}
 
 	srv := &http.Server{
 		Addr:              a.Config.Listen,
