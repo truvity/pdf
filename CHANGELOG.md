@@ -13,6 +13,9 @@ Release notes are written per tag, newest first.
   image is scaled down and centred. The layout is part of the output's key,
   so two layouts of one input never share a stored result. The new field is
   backward compatible; the generated clients are regenerated.
+  The layout applies to images only: PDF `RESIZE` stays fit-into-A4 (or
+  Letter), which differs from a fixed-width converter for Letter, landscape
+  and tall pages (documented in `docs/api.md`).
 - `PDF_MAX_PAGES` is enforced on Merge (all inputs together) and on Convert
   `CONVERT_KIND_RESIZE`, not only on Render. `toolbox.Resize` and
   `toolbox.Merge` take a `PDFLimits` argument.
